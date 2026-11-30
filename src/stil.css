@@ -760,3 +760,17 @@ body::after{content:"";position:fixed;inset:0;z-index:45;pointer-events:none;opa
 .card:hover .cupon{box-shadow:0 8px 22px -6px rgba(245,158,11,.95)}
 @media(prefers-reduced-motion:reduce){.cupon .copiaza{animation:cupon-puls 2.4s ease-in-out infinite!important;animation-duration:2.4s!important;animation-iteration-count:infinite!important}.cupon>span::after{animation:cupon-sclipire 3.2s ease-in-out infinite!important;animation-duration:3.2s!important;animation-iteration-count:infinite!important}}
 @media(max-width:760px){.cupon-et b{font-size:13.5px}.cupon .copiaza{height:28px;padding:0 9px;font-size:11px}}
+/* vitrina dinamica: file pe categorii la „Cele mai mari reduceri”, randurile „Recomandate pentru tine” si „Vazute recent” */
+.rand-cap{flex-wrap:wrap}
+.rand-cap h2 small{display:block;margin-top:3px;font-size:13px;font-weight:600;color:var(--mut);letter-spacing:0}
+.vit-tabs{order:3;flex:1 1 100%;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 2px}
+.vit-tabs::-webkit-scrollbar{display:none}
+.vit-tabs button{flex:0 0 auto;padding:8px 15px;border-radius:999px;border:1.5px solid var(--bd-chip);background:transparent;color:var(--fg);font:600 13.5px/1 var(--font);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.vit-tabs button:hover{border-color:var(--acc)}
+.vit-tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+button.rand-tot{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:13px;color:var(--mut);cursor:pointer}
+button.rand-tot:hover{color:var(--acc-txt)}
+.rand-tine{position:relative;padding:18px 18px 4px;border-radius:24px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 9%,transparent),transparent 70%);border:1px solid color-mix(in srgb,var(--acc) 22%,transparent)}
+.zi-sir,.rand-sir[data-vit]{animation:vit-in .35s ease both}
+@keyframes vit-in{from{opacity:.4}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.zi-sir,.rand-sir[data-vit]{animation:none}}

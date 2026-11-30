@@ -95,13 +95,14 @@
   var COND = { 1: "Resigilat", 2: "Refurbished" };
   // PC Garage: miniatura -> varianta mare (cu revenire la miniatura daca nu exista)
   function imgMare(u) { return /^https:\/\/\d\.grgs\.ro\/images\/products\/.+\/thumbnails\//.test(u) ? u.replace("/thumbnails/", "/") : u; }
-  function card(o, i) {
+  function card(o, i, D) {
+    D = D || data;
     var pp = o.l || o.u, mare = o.i ? imgMare(o.i) : "";
     var poza = '<a class="poza' + (o.i ? "" : " fara") + '" href="' + esc(pp) + '" tabindex="-1" aria-hidden="true">' +
-      (o.i ? '<img src="' + esc(mare) + '" alt="' + esc(o.t) + '" ' + (i < 4 ? "" : 'loading="lazy" ') + 'decoding="async" referrerpolicy="no-referrer" width="275" height="206"' + (mare !== o.i ? ' data-t="' + esc(o.i) + '"' : "") + ' onload="this.parentNode.classList.add(\'ok\')" onerror="' + (mare !== o.i ? "if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}" : "") + 'this.parentNode.classList.add(\'fara\')">' : "") + (o.n ? '<span class="minim-poza" title="' + esc(data.en || "") + '">' + ICON_JOS + esc(data.es || "Preț minim urmărit") + "</span>" : "") + "</a>";
-    var k = data.k && data.k[o.m], mn = data.m[o.m] || o.m;
+      (o.i ? '<img src="' + esc(mare) + '" alt="' + esc(o.t) + '" ' + (i < 4 ? "" : 'loading="lazy" ') + 'decoding="async" referrerpolicy="no-referrer" width="275" height="206"' + (mare !== o.i ? ' data-t="' + esc(o.i) + '"' : "") + ' onload="this.parentNode.classList.add(\'ok\')" onerror="' + (mare !== o.i ? "if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}" : "") + 'this.parentNode.classList.add(\'fara\')">' : "") + (o.n ? '<span class="minim-poza" title="' + esc(D.en || "") + '">' + ICON_JOS + esc(D.es || "Preț minim urmărit") + "</span>" : "") + "</a>";
+    var k = D.k && D.k[o.m], mn = D.m[o.m] || o.m;
     var cupon = k ? '<div class="cupon" title="Introdu codul în coș. Prețul afișat nu îl include."><span class="cupon-et">Cupon <b>' + esc(k.cod) + "</b><small>" + esc(k.text) + ' în coș</small></span><button type="button" class="copiaza" data-cod="' + esc(k.cod) + '">Copiază</button></div>' : "";
-    return '<article class="card">' + poza + '<span class="badge">-' + o.r2 + '%</span>' +
+    return '<article class="card" data-c="' + esc(o.c || "") + '" data-s="' + esc(o.s || "") + '">' + poza + '<span class="badge">-' + o.r2 + '%</span>' +
       '<button class="fav" type="button" data-id="' + esc(o.id) + '" data-p="' + o.p + '" aria-pressed="false" aria-label="Adaugă la favorite">' + ICON_INIMA + "</button>" +
       '<a class="titlu" href="' + esc(pp) + '">' + esc(o.t) + "</a>" +
       '<span class="magazin"><a href="/magazin/' + esc(o.m) + '/">' + esc(mn) + "</a>" + (o.x ? '<span class="cond">' + COND[o.x] + "</span>" : "") + "</span>" +
@@ -236,17 +237,126 @@
     };
     tic(); setInterval(tic, 30000);
   }
+
+  /* ---------- interesele vizitatorului (DOAR in browserul lui, fara cookie-uri) + vitrina care se schimba la fiecare vizita ---------- */
+  var INT_K = "pretino-interese", REC_K = "pretino-recent";
+  var interese = (function () { try { var x = JSON.parse(store.get(INT_K) || "{}"); return x && typeof x === "object" ? x : {}; } catch (e) { return {}; } })();
+  interese.c = interese.c || {}; interese.s = interese.s || {};
+  (function () { // interesele vechi se estompeaza (scade la jumatate la ~2 saptamani)
+    var z = interese.t ? (Date.now() - interese.t) / 864e5 : 0;
+    if (z > 1) { var f = Math.pow(0.5, z / 14); ["c", "s"].forEach(function (k) { for (var x in interese[k]) { interese[k][x] *= f; if (interese[k][x] < 0.3) delete interese[k][x]; } }); }
+  })();
+  function noteaza(c, sub, w) {
+    if (!c || !/^[a-z0-9-]+$/.test(c)) return;
+    interese.c[c] = (interese.c[c] || 0) + w;
+    if (sub && /^[a-z0-9-]+$/.test(sub)) interese.s[c + "/" + sub] = (interese.s[c + "/" + sub] || 0) + w;
+    interese.t = Date.now(); store.set(INT_K, JSON.stringify(interese));
+  }
+  // semnale: categoria/subcategoria vizitata, produsul deschis, oferta apasata, cautarea facuta
+  (function () {
+    var m = location.pathname.match(/^\/categorie\/([a-z0-9-]+)\/(?:([a-z0-9-]+)\/)?/);
+    if (m) noteaza(m[1], m[2] && !/^pagina-\d+$/.test(m[2]) ? m[2] : "", 3);
+    else if (/^\/produs\//.test(location.pathname) && document.body.getAttribute("data-cat")) noteaza(document.body.getAttribute("data-cat"), "", 2);
+  })();
+  document.addEventListener("click", function (ev) {
+    var el = ev.target && ev.target.closest ? ev.target.closest("[data-c]") : null; if (!el || !ev.target.closest("a")) return;
+    noteaza(el.getAttribute("data-c"), el.getAttribute("data-s"), 4);
+    var f = el.querySelector(".fav[data-id]"), id = f ? f.getAttribute("data-id") : el.getAttribute("data-id");
+    if (id) { var r = []; try { r = JSON.parse(store.get(REC_K) || "[]"); } catch (e) {} r = [id].concat(r.filter(function (x) { return x !== id; })).slice(0, 20); store.set(REC_K, JSON.stringify(r)); }
+  }, true);
+  var qCauta = /^\/cauta\//.test(location.pathname) ? (new URLSearchParams(location.search).get("q") || "").trim() : "";
+  if (qCauta.length >= 2) load().then(function () {
+    var n = {}; dupaRelevanta(cauta(qCauta)).slice(0, 30).forEach(function (o) { var k = o.c + "/" + o.s; n[k] = (n[k] || 0) + 1; });
+    var top = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0];
+    if (top) noteaza(top.split("/")[0], top.split("/")[1], 3);
+  }).catch(function () {});
+  // greutatea unei oferte pentru vizitator: 1 fara interese; mai mare la categoriile / subcategoriile la care s-a uitat
+  var totC = 0, totS = 0; for (var kc in interese.c) totC += interese.c[kc]; for (var ks in interese.s) totS += interese.s[ks];
+  function greutate(o) { return 1 + (totC ? 8 * (interese.c[o.c] || 0) / totC : 0) + (totS ? 6 * (interese.s[o.c + "/" + o.s] || 0) / totS : 0); }
+  function cheieAleatoare(o) { if (o._rk === undefined) o._rk = Math.pow(Math.random(), 1 / greutate(o)); return o._rk; } // tragere ponderata (Efraimidis-Spirakis)
+  function alege(l, n, maxMag) {
+    var s = l.slice().sort(function (a, b) { return cheieAleatoare(b) - cheieAleatoare(a); }), r = [], pm = {};
+    for (var i = 0; i < s.length && r.length < n; i++) { var m = s[i].m; if (maxMag && (pm[m] = (pm[m] || 0) + 1) > maxMag) continue; r.push(s[i]); }
+    return r;
+  }
+  var catPreferata = (function () { var b = null; for (var c in interese.c) if (interese.c[c] >= 3 && (!b || interese.c[c] > interese.c[b])) b = c; return b; })();
+  var VIT = null;
+  (function () {
+    var zi = document.querySelector('[data-vit="zi"]'), top = document.querySelector('[data-vit="top"]');
+    // randurile simple de pe prima pagina: aceleasi oferte, alta ordine la fiecare vizita
+    Array.prototype.forEach.call(document.querySelectorAll('[data-vit="amesteca"]'), function (r) {
+      var k = Array.prototype.slice.call(r.children); k.sort(function () { return Math.random() - 0.5; }); k.forEach(function (x) { r.appendChild(x); });
+    });
+    if (!zi && !top) return;
+    var ver = ((document.querySelector('link[href^="/stil.css"]') || {}).href || "").split("v=")[1] || "";
+    fetch("/vitrina.json?v=" + ver).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (D) {
+      D.o.forEach(function (o) { o.r2 = Math.round((1 - o.p / o.v) * 100); });
+      VIT = D;
+      var folosite = {}, ziId = {};
+      var marcheaza = function (l) { l.forEach(function (o) { folosite[o.id] = 1; }); return l; };
+      var libere = function (o) { return !folosite[o.id]; };
+      // 1) Ofertele zilei: 8 oferte bune (min. 150 lei, min. -15%), cel mult 2 de la acelasi magazin, alese din nou la fiecare vizita
+      if (zi) {
+        var lz = marcheaza(alege(D.o.filter(function (o) { return o.p >= 150 && o.r2 >= 15; }), 8, 2));
+        lz.forEach(function (o) { ziId[o.id] = 1; });
+        if (lz.length >= 3) { zi.innerHTML = lz.map(function (o) { return slide(o, D); }).join(""); zi.scrollLeft = 0; }
+      }
+      // 2) Recomandate pentru tine: doar daca vizitatorul s-a uitat deja la ceva
+      var pt = $("vit-pentru-tine");
+      if (pt && catPreferata) {
+        var lp = marcheaza(alege(D.o.filter(function (o) { return libere(o) && (interese.c[o.c] || 0) >= 3 && o.r2 >= 10; }), 12, 3));
+        if (lp.length >= 4) pt.innerHTML = '<section class="rand rand-tine" aria-label="Recomandate pentru tine"><div class="rand-cap"><h2>Recomandate pentru tine<small>după ce te-a interesat pe Pretino</small></h2><button type="button" class="rand-tot vit-uita">Nu mai personaliza</button></div><div class="rand-sir">' + lp.map(function (o, i) { return card(o, 9, D); }).join("") + "</div></section>";
+      }
+      // 3) Cele mai mari reduceri: file pe categorii; implicit categoria preferata; 12 alese din primele 40 ale categoriei, la fiecare vizita altele
+      if (top) {
+        var sec = top.closest("section"), tabs = sec.querySelector(".vit-tabs"), linkTot = sec.querySelector(".rand-tot");
+        var nr = {}; D.o.forEach(function (o) { nr[o.c] = (nr[o.c] || 0) + 1; });
+        var cats = Object.keys(nr).filter(function (c) { return nr[c] >= 8 && D.c[c]; }).sort(function (a, b) { return nr[b] - nr[a]; });
+        var arata = function (c) {
+          var l = D.o.filter(function (o) { return (!c || o.c === c) && !ziId[o.id]; }).sort(function (a, b) { return b.r2 - a.r2 || a.p - b.p; }).slice(0, c ? 40 : 60);
+          var x = alege(l, 12, c ? 0 : 3).sort(function (a, b) { return b.r2 - a.r2; });
+          top.innerHTML = x.map(function (o) { return card(o, 9, D); }).join(""); top.scrollLeft = 0; marcheazaFav();
+          Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute("aria-selected", String(b.getAttribute("data-c") === (c || ""))); });
+          if (linkTot) linkTot.setAttribute("href", c ? (D.t && D.t[c]) || "/categorie/" + c + "/" : "/top-oferte/");
+        };
+        tabs.innerHTML = ['<button type="button" role="tab" data-c="">Toate</button>'].concat(cats.map(function (c) { return '<button type="button" role="tab" data-c="' + esc(c) + '">' + esc(D.c[c]) + "</button>"; })).join("");
+        tabs.hidden = false;
+        tabs.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) arata(b.getAttribute("data-c") || null); });
+        arata(catPreferata && nr[catPreferata] >= 8 ? catPreferata : null);
+      }
+      // 4) Vazute recent: ofertele pe care vizitatorul le-a deschis (doar cele inca in bazin)
+      var vr = $("vit-recent"), rec = []; try { rec = JSON.parse(store.get(REC_K) || "[]"); } catch (e) {}
+      if (vr && rec.length) {
+        var dupaId = {}; D.o.forEach(function (o) { dupaId[o.id] = o; });
+        var lr = rec.map(function (id) { return dupaId[id]; }).filter(Boolean).slice(0, 12);
+        if (lr.length >= 2) vr.innerHTML = '<section class="rand" aria-label="Văzute recent"><div class="rand-cap"><h2>Văzute recent</h2><button type="button" class="rand-tot vit-sterge-rec">Șterge istoricul</button></div><div class="rand-sir">' + lr.map(function (o) { return card(o, 9, D); }).join("") + "</div></section>";
+      }
+      marcheazaFav();
+      document.dispatchEvent(new CustomEvent("pretino-vitrina"));
+    }).catch(function () { /* ramane vitrina din HTML */ });
+    document.addEventListener("click", function (ev) {
+      if (ev.target.closest(".vit-uita")) { store.set(INT_K, "{}"); var s = ev.target.closest("section"); if (s) s.remove(); }
+      if (ev.target.closest(".vit-sterge-rec")) { store.set(REC_K, "[]"); var s2 = ev.target.closest("section"); if (s2) s2.remove(); }
+    });
+  })();
+  function slide(o, D) {
+    var mn = D.m[o.m] || o.m, u = esc(o.u), ext = ' rel="sponsored nofollow noopener" target="_blank"';
+    return '<article class="zi-slide" data-c="' + esc(o.c) + '" data-s="' + esc(o.s || "") + '" data-id="' + esc(o.id) + '"><a class="zi-poza" href="' + u + '"' + ext + ' tabindex="-1" aria-hidden="true"><img src="' + esc(imgMare(o.i)) + '" alt="' + esc(o.t) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="320" height="240" onerror="this.parentNode.classList.add(\'fara\')"></a><div class="zi-info"><span class="zi-red">-' + o.r2 + '%</span><a class="zi-tit" href="' + u + '"' + ext + ">" + esc(o.t) + '</a><span class="zi-mag">la ' + esc(mn) + '</span><span class="zi-pret"><b>' + lei(o.p) + "</b><s>" + lei(o.v) + '</s></span><span class="zi-ec">Economisești ' + lei(o.v - o.p) + '</span><a class="btn zi-btn" href="' + u + '"' + ext + ">Vezi oferta " + ICON_EXTERN + "</a></div></article>";
+  }
   if (!main) return;
   var cfg = JSON.parse(main.getAttribute("data-lista"));
   var lista = $("lista"), mai = $("mai"), gol = $("rez-gol"), nrRez = $("nr-rez"), PAS = cfg.pe || 48;
   var elMin = $("p-min"), elMax = $("p-max"), rMin = $("p-min-r"), rMax = $("p-max-r"), umplere = $("umplere"), sortSel = $("sortare");
-  var IMPL = cfg.mod === "cauta" ? "rel" : "red";   // la cautare lista porneste de la relevanta
+  var ACASA1 = cfg.mod === "acasa" && !/\/pagina-\d+\/$/.test(location.pathname);
+  var IMPL = cfg.mod === "cauta" ? "rel" : ACASA1 ? "rec" : "red";   // la cautare lista porneste de la relevanta; pe prima pagina: recomandate (se schimba la fiecare vizita)
   var state = { sub: "", mags: [], min: 0, max: cfg.max, red: 0, sort: IMPL, nou: false };
+  if (ACASA1) { var oRec = document.createElement("option"); oRec.value = "rec"; oRec.textContent = "Recomandate"; sortSel.insertBefore(oRec, sortSel.firstChild); sortSel.value = "rec"; }
   if (cfg.mod === "cauta") { var oRel = document.createElement("option"); oRel.value = "rel"; oRel.textContent = "Relevanță"; $("sortare").insertBefore(oRel, $("sortare").firstChild); }
   var baza = [], rez = [], shown = 0, maxScope = cfg.max;
   var params = new URLSearchParams(location.search);
   var pregatit = false, client = false;   // client = lista e (re)construita din catalog in browser; altfel ramane HTML-ul primit
   var SORT = {
+    rec: function (a, b) { return cheieAleatoare(b) - cheieAleatoare(a); },
     rel: function (a, b) { return (b.sc || 0) - (a.sc || 0) || b.r2 - a.r2 || a.p - b.p; },
     red: function (a, b) { return b.r2 - a.r2 || a.p - b.p || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); },
     econ: function (a, b) { return (b.v - b.p) - (a.v - a.p) || a.p - b.p; },
@@ -265,7 +375,7 @@
     var red = Number(params.get("red"));
     state.red = [20, 30, 40, 50].indexOf(red) >= 0 ? red : 0;
     var sort = params.get("sort");
-    state.sort = SORT[sort] && (sort !== "rel" || cfg.mod === "cauta") ? sort : IMPL;
+    state.sort = SORT[sort] && (sort !== "rel" || cfg.mod === "cauta") && (sort !== "rec" || ACASA1) ? sort : IMPL;
     state.nou = params.get("nou") === "1";
     state.min = numar(params.get("min")) || 0;
     state.max = params.get("max") === null ? null : numar(params.get("max"));
@@ -384,9 +494,11 @@
       "</tbody></table></div>";
   }
   function randeaza() {
-    var next = rez.slice(shown, shown + PAS);
-    lista.insertAdjacentHTML("beforeend", next.map(function (o, i) { return card(o, shown + i); }).join(""));
-    shown += next.length; mai.hidden = shown >= rez.length; marcheazaFav(); if (cfg.mod === "favorite") decoreazaCarduri();
+    var ex = {}, next = [], j = shown, start = lista.querySelectorAll(".card").length;   // fara dubluri fata de ce e deja in lista
+    Array.prototype.forEach.call(lista.querySelectorAll(".fav[data-id]"), function (b) { ex[b.getAttribute("data-id")] = 1; });
+    while (j < rez.length && next.length < PAS) { if (!ex[rez[j].id]) next.push(rez[j]); j++; }
+    lista.insertAdjacentHTML("beforeend", next.map(function (o, i) { return card(o, start + i); }).join(""));
+    shown = j; mai.hidden = shown >= rez.length; marcheazaFav(); if (cfg.mod === "favorite") decoreazaCarduri();
   }
   // „Arata mai multe” pe lista primita in HTML: continua de unde se termina pagina curenta (aceeasi ordine ca in HTML, fara dubluri sau salturi)
   function maiMulte() {
@@ -553,6 +665,13 @@
     });
   } else {
     mai.hidden = cfg.fin >= cfg.total;   // lista din HTML ramane neschimbata; „Arata mai multe” continua dupa ultimul produs al paginii
+    // prima pagina: „Oferte disponibile” = recomandate, alese din nou la fiecare vizita (si dupa interesele vizitatorului)
+    if (ACASA1) document.addEventListener("pretino-vitrina", function () {
+      if (client || !VIT) return;
+      var vaz = {}; Array.prototype.forEach.call(document.querySelectorAll(".vitrina .fav[data-id], .vitrina [data-id]"), function (b) { vaz[b.getAttribute("data-id")] = 1; });
+      var l = alege(VIT.o.filter(function (o) { return !vaz[o.id] && o.r2 >= 10; }), lista.querySelectorAll(".card").length || PAS, 14);
+      if (l.length >= 12) { lista.innerHTML = l.map(function (o, i) { return card(o, i, VIT); }).join(""); marcheazaFav(); }
+    });
   }
 })();
 

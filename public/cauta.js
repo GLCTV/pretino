@@ -95,6 +95,18 @@
   var COND = { 1: "Resigilat", 2: "Refurbished" };
   // PC Garage: miniatura -> varianta mare (cu revenire la miniatura daca nu exista)
   function imgMare(u) { return /^https:\/\/\d\.grgs\.ro\/images\/products\/.+\/thumbnails\//.test(u) ? u.replace("/thumbnails/", "/") : u; }
+  // istoricul pretului pe 30 de zile (aceeasi forma ca pe server)
+  function spark(v) {
+    var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), w = 84, h = 22, dx = w / (v.length - 1);
+    var y = function (x) { return mx === mn ? h / 2 : 3 + (1 - (x - mn) / (mx - mn)) * (h - 6); };
+    var pts = v.map(function (x, i) { return (i * dx).toFixed(1) + "," + y(x).toFixed(1); }).join(" ");
+    return '<svg class="spark' + (v[v.length - 1] < v[0] ? " jos" : "") + '" viewBox="-2 0 ' + (w + 4) + " " + h + '" width="' + (w + 4) + '" height="' + h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="' + ((v.length - 1) * dx).toFixed(1) + '" cy="' + y(v[v.length - 1]).toFixed(1) + '" r="2.6" fill="currentColor"/></svg>';
+  }
+  function istMini(o) {
+    var v = o.h; if (!v || v.length < 2) return "";
+    var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), la = o.p <= mn + 0.01;
+    return '<span class="ist-mini' + (la ? " la-minim" : "") + '" title="Prețul la Pretino în ultimele 30 de zile: între ' + lei(mn) + " și " + lei(mx) + '">' + spark(v) + "<span>" + (la ? "Cel mai mic preț din 30 de zile" : "Minim 30 zile: " + lei(mn)) + "</span></span>";
+  }
   function card(o, i, D) {
     D = D || data;
     var pp = o.l || o.u, mare = o.i ? imgMare(o.i) : "";
@@ -102,12 +114,12 @@
       (o.i ? '<img src="' + esc(mare) + '" alt="' + esc(o.t) + '" ' + (i < 4 ? "" : 'loading="lazy" ') + 'decoding="async" referrerpolicy="no-referrer" width="275" height="206"' + (mare !== o.i ? ' data-t="' + esc(o.i) + '"' : "") + ' onload="this.parentNode.classList.add(\'ok\')" onerror="' + (mare !== o.i ? "if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}" : "") + 'this.parentNode.classList.add(\'fara\')">' : "") + (o.n ? '<span class="minim-poza" title="' + esc(D.en || "") + '">' + ICON_JOS + esc(D.es || "Preț minim urmărit") + "</span>" : "") + "</a>";
     var k = D.k && D.k[o.m], mn = D.m[o.m] || o.m;
     var cupon = k ? '<div class="cupon" title="Introdu codul în coș. Prețul afișat nu îl include."><span class="cupon-et">Cupon <b>' + esc(k.cod) + "</b><small>" + esc(k.text) + ' în coș</small></span><button type="button" class="copiaza" data-cod="' + esc(k.cod) + '">Copiază</button></div>' : "";
-    return '<article class="card" data-c="' + esc(o.c || "") + '" data-s="' + esc(o.s || "") + '">' + poza + '<span class="badge">-' + o.r2 + '%</span>' +
+    return '<article class="card" data-c="' + esc(o.c || "") + '" data-s="' + esc(o.s || "") + '">' + poza + '<span class="badge">-' + o.r2 + '%</span>' + (o.w ? '<span class="nou-b" title="Ofertă apărută la ultima actualizare a prețurilor">NOU</span>' : "") +
       '<button class="fav" type="button" data-id="' + esc(o.id) + '" data-p="' + o.p + '" aria-pressed="false" aria-label="Adaugă la favorite">' + ICON_INIMA + "</button>" +
       '<a class="titlu" href="' + esc(pp) + '">' + esc(o.t) + "</a>" +
       '<span class="magazin"><a href="/magazin/' + esc(o.m) + '/">' + esc(mn) + "</a>" + (o.x ? '<span class="cond">' + COND[o.x] + "</span>" : "") + "</span>" +
       '<div class="pretrand"><span class="pret">' + lei(o.p) + '</span><span class="vechi"' + (o.r ? ' title="Preț de referință afișat de magazin"' : "") + ">" + lei(o.v) + "</span></div>" +
-      '<span class="econ-txt">Economisești ' + lei(o.v - o.p) + "</span>" +
+      '<span class="econ-txt">Economisești ' + lei(o.v - o.p) + "</span>" + istMini(o) +
       cupon + '<a class="btn" href="' + esc(o.u) + '" rel="sponsored nofollow noopener" target="_blank" aria-label="Vezi oferta la ' + esc(mn) + ' (se deschide în magazin, fereastră nouă)" title="Se deschide în magazin">Vezi la ' + esc(mn) + " " + ICON_EXTERN + "</a></article>";
   }
 

@@ -63,7 +63,7 @@ $script:Oprit = $false
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <Button Name="BActualizare" Content="1. Actualizeaz&#x103; oferte" Style="{StaticResource BtnVerde}" Width="260"/>
-          <TextBlock Grid.Column="1" Text="Cite&#x219;te TOT: &#xEE;nt&#xE2;i campaniile PC Garage (poate dura ~1 or&#x103;, poate cere verificare anti-bot), apoi ofertele din toate magazinele. Nu schimb&#x103; site-ul public." Foreground="#cbd5e1" VerticalAlignment="Center" TextWrapping="Wrap" Margin="6,0,0,6"/>
+          <TextBlock Grid.Column="1" Text="Cite&#x219;te ofertele din magazine (Profitshare, evoMAG, PC Garage) &#x219;i le salveaz&#x103;. Nu schimb&#x103; site-ul public." Foreground="#cbd5e1" VerticalAlignment="Center" TextWrapping="Wrap" Margin="6,0,0,6"/>
           <StackPanel Grid.Row="1" Orientation="Horizontal"><Button Name="BPreview" Content="2. Porne&#x219;te previzualizarea" Style="{StaticResource BtnAlbastru}" Width="190"/><Button Name="BOprestePreview" Content="Opre&#x219;te" Style="{StaticResource BtnGri}" Width="62"/></StackPanel>
           <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,6"><CheckBox Name="Demo" Content="Date DEMO" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,0"/><TextBlock Text="Vezi site-ul doar la tine, pe http://localhost:3100. Nu e public." Foreground="#cbd5e1" VerticalAlignment="Center"/></StackPanel>
           <Button Grid.Row="2" Name="BTeste" Content="3. Ruleaz&#x103; testele" Style="{StaticResource BtnAlbastru}" Width="260"/>
@@ -213,15 +213,7 @@ $c.BOprestePreview.Add_Click({
   $script:Preview = $null; $c.Stare.Text = 'Previzualizare oprita.'
 })
 $c.BProgram.Add_Click({ $script:DupaProgram = $true; Start-Task 'actualizare-program' 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\actualizeaza-program.ps1' })
-# Butonul 1 actualizeaza TOT: intai campaniile PC Garage (complet, in fundal), apoi toate sursele (actualizare.js) - ca data de pe site sa fie cea de azi
-$script:ActDupaCamp = $false
-$c.BActualizare.Add_Click({
-  if (($script:Proc -and -not $script:Proc.HasExited) -or ($script:ProcC -and -not $script:ProcC.HasExited)) { return }
-  $script:ActDupaCamp = $true
-  Set-Busy $true
-  Start-Camp '--complet'
-  $c.Stare.Text = 'Ruleaza: actualizare completa - pasul 1/2: campanii PC Garage (in fundal)...'
-})
+$c.BActualizare.Add_Click({ Start-Task 'actualizare' 'bun scripts/actualizare.js' })
 $c.BTeste.Add_Click({ Start-Task 'teste' 'bun scripts/test.js' })
 $c.BPartajare.Add_Click({ Start-Task 'imagini-partajare' 'bun scripts/build.js && bun scripts/imagini-partajare.js --n 10' })
 $c.BLive.Add_Click({
@@ -322,11 +314,6 @@ $campTimer.Add_Tick({
   if ($script:ProcC -and $script:ProcC.HasExited) {
     $script:ProcC = $null; Set-BusyC $false; Load-Surse; Load-Campanii
     $c.Stare.Text = 'Campanii: verificare terminata. Vezi raportul pentru ce a ramas neverificat.'
-    if ($script:ActDupaCamp) {
-      # pasul 2/2: oferte din toate magazinele (si daca campaniile au avut erori: ofertele lor vechi se pastreaza)
-      $script:ActDupaCamp = $false
-      if (-not (Test-Path $StopFlag)) { Set-Busy $false; Start-Task 'actualizare' 'bun scripts/actualizare.js' } else { Set-Busy $false; $c.Stare.Text = 'Oprit de tine (campanii). Ofertele nu au fost actualizate.' }
-    }
   }
 })
 $campTimer.Start()

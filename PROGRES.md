@@ -323,3 +323,7 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - „Prețuri scăzute azi”: scos „Revino zilnic” (catalogul se actualizează manual, nu zilnic automat).
 - Verificate fără modificări: ghidul „Cum interpretăm reducerile”, paginile legale, cadouri, Cyber Monday.
 - Teste: 5 eșuate, toate cauzate de datele locale mai vechi de 3 zile (PC Garage/campanii) și vechile 4; neschimbate de această modificare. Se rezolvă după „Actualizează campanii și oferte”.
+
+## v1.77 (2026-12-01) – poze PC Garage reparate
+- PC Garage nu mai servește poza la calea fără subfolder (scoaterea lui /thumbnails/ dădea poze albe). Acum: /normal/ (300px) pe carduri, carusel, plăci, mega-meniu, căutare; /full/ (800px) pe pagina produsului și og:image; revenire la miniatură și în „Ofertele zilei” și pe paginile de produs încheiate.
+- Verificat: 30/30 produse PC Garage au /normal/ și /full/; celelalte magazine nu au avut probleme. Teste: aceleași 5 eșecuri vechi.

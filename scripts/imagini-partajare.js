@@ -21,7 +21,10 @@ if (!exe) { console.log("EROARE: nu am găsit Chrome sau Edge pe acest PC."); pr
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const lei = (n) => `${Number(n).toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} lei`;
 const red = (o) => Math.round((1 - o.p / o.v) * 100);
-const imgMare = (u) => (/^https:\/\/\d\.grgs\.ro\/images\/products\/.+\/thumbnails\//.test(u) ? u.replace("/thumbnails/", "/normal/") : u);
+// varianta mare a pozei pentru imaginea de partajare (aceleasi reguli ca imgFull din build.js)
+const imgMare = (u) => String(u ?? "")
+  .replace(/^(https:\/\/\d\.grgs\.ro\/images\/products\/.+)\/thumbnails\//, "$1/full/")
+  .replace(/^https:\/\/cdn\.otter\.ro\/media\//, "https://cdn.otter.ro/cdn-cgi/image/width=900,format=auto,quality=85/media/");
 
 // aceeasi alegere ca „Ofertele zilei” de pe prima pagina: economie mare in lei, pret >= 150 lei, cu poza, maxim 2 oferte pe magazin
 const peMag = {};

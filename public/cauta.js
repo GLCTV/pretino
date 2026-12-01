@@ -7,6 +7,15 @@
   var norm = function (s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
   var lei = function (n) { return Number(n).toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " lei"; };
   var $ = function (id) { return document.getElementById(id); };
+  // „Preț verificat azi, 22:29” / „ieri, 22:29” / „28 nov., 22:29” (ora Romaniei), din data ultimei verificari a magazinului
+  var ziRo = function (t) { return new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Bucharest" }); };
+  function verifText(iso) {
+    var t = Date.parse(iso); if (isNaN(t)) return "";
+    var ora = new Date(t).toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" }), z = ziRo(t);
+    var cand = z === ziRo(Date.now()) ? "azi" : z === ziRo(Date.now() - 864e5) ? "ieri" : new Date(t).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest", day: "numeric", month: "short" });
+    return "Preț verificat " + cand + ", " + ora;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".verif[data-t] > span"), function (x) { var v = verifText(x.parentNode.getAttribute("data-t")); if (v) x.textContent = v; });
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignorat */ } }
@@ -57,6 +66,55 @@
   });
   marcheazaFav();
 
+  /* ---------- cupon la click pe „Vezi oferta” (ex. PC Garage) ----------
+     Codul se copiaza automat. Prima data in sesiune apare o fereastra cu codul si butonul „Continuă la <magazin>”;
+     dupa aceea doar un mesaj scurt (linkul se deschide normal). Cupoanele vin din <meta name="pretino-cupoane"> (data/magazine.json). */
+  var CUP = {};
+  try { var mc = document.querySelector('meta[name="pretino-cupoane"]'); if (mc) CUP = JSON.parse(mc.getAttribute("content")) || {}; } catch (e) { CUP = {}; }
+  var sesiune = {
+    get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k) { try { sessionStorage.setItem(k, "1"); } catch (e) { /* ignorat */ } }
+  };
+  var copiaza = function (cod) { try { if (navigator.clipboard) return navigator.clipboard.writeText(cod).then(function () { return true; }, function () { return false; }); } catch (e) { /* ignorat */ } return Promise.resolve(false); };
+  var toastT = null;
+  function toast(html) {
+    var t = $("cup-toast");
+    if (!t) { t = document.createElement("div"); t.id = "cup-toast"; t.className = "cup-toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+    t.innerHTML = html; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("on"); }, 4500);
+  }
+  function inchideCupon() { var m = $("cup-modal"); if (m) m.remove(); document.removeEventListener("keydown", escCupon); if (inchideCupon.focus) try { inchideCupon.focus.focus(); } catch (e) { /* ignorat */ } }
+  function escCupon(e) { if (e.key === "Escape") inchideCupon(); }
+  function fereastraCupon(k, a, copiat) {
+    inchideCupon(); inchideCupon.focus = a;
+    var m = document.createElement("div"); m.id = "cup-modal"; m.className = "cup-modal";
+    m.innerHTML = '<div class="cup-box" role="dialog" aria-modal="true" aria-labelledby="cup-tit"><button type="button" class="cup-x" aria-label="Închide">×</button>' +
+      '<b class="cup-tit" id="cup-tit">Cod de reducere la ' + esc(k.nume) + "</b>" +
+      '<button type="button" class="cup-cod" data-cod="' + esc(k.cod) + '" title="Copiază codul">' + esc(k.cod) + "<small>" + (copiat ? "copiat ✓" : "apasă să copiezi") + "</small></button>" +
+      "<p>Lipește codul în coș, la finalizarea comenzii (" + esc(k.text) + "). Prețul afișat pe Pretino nu îl include.</p>" +
+      '<a class="btn cup-merg" href="' + esc(a.href) + '" rel="sponsored nofollow noopener" target="_blank">Continuă la ' + esc(k.nume) + " " + ICON_EXTERN + "</a></div>";
+    document.body.appendChild(m);
+    m.addEventListener("click", function (e) {
+      if (e.target === m || e.target.closest(".cup-x")) return inchideCupon();
+      var c = e.target.closest(".cup-cod");
+      if (c) copiaza(k.cod).then(function (ok) { c.querySelector("small").textContent = ok ? "copiat ✓" : "selectează și copiază"; });
+      if (e.target.closest(".cup-merg")) setTimeout(inchideCupon, 50);
+    });
+    document.addEventListener("keydown", escCupon);
+    m.querySelector(".cup-merg").focus();
+  }
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button) return;
+    var a = e.target.closest && e.target.closest("a[rel~=sponsored]"); if (!a || a.closest(".cup-modal")) return;
+    var box = a.closest("[data-m]"), m = box && box.getAttribute("data-m"), k = m && CUP[m]; if (!k) return;
+    var p = copiaza(k.cod);
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || sesiune.get("pretino-cup-" + m)) {
+      p.then(function (ok) { toast(ok ? "Codul <b>" + esc(k.cod) + "</b> a fost copiat. Lipește-l în coș la " + esc(k.nume) + "." : "Cod de reducere " + esc(k.nume) + ": <b>" + esc(k.cod) + "</b> (în coș)."); });
+      return;
+    }
+    e.preventDefault(); sesiune.set("pretino-cup-" + m);
+    p.then(function (ok) { fereastraCupon(k, a, ok); });
+  });
+
   /* ---------- catalog ---------- */
   var data = null, loading = null;
   function load() {
@@ -94,7 +152,14 @@
   }
   var COND = { 1: "Resigilat", 2: "Refurbished" };
   // PC Garage: miniatura -> varianta mare (cu revenire la miniatura daca nu exista)
-  function imgMare(u) { return /^https:\/\/\d\.grgs\.ro\/images\/products\/.+\/thumbnails\//.test(u) ? u.replace("/thumbnails/", "/normal/") : u; }
+  // poze mai usoare (aceleasi reguli ca la build): PC Garage /normal/, Otter redimensionat de CDN-ul lor, GSMnet 400x400, Techstar /m/; la eroare revine la original (data-t)
+  function imgMare(u) {
+    return String(u || "")
+      .replace(/^(https:\/\/\d\.grgs\.ro\/images\/products\/.+)\/thumbnails\//, "$1/normal/")
+      .replace(/^https:\/\/cdn\.otter\.ro\/media\//, "https://cdn.otter.ro/cdn-cgi/image/width=400,format=auto,quality=80/media/")
+      .replace(/^(https:\/\/img\.gsmnet\.ro)\/600x600\//, "$1/400x400/")
+      .replace(/^(https:\/\/cdnmpro\.com\/\d+\/p)\/raw\//, "$1/m/");
+  }
   // istoricul pretului pe 30 de zile (aceeasi forma ca pe server)
   function spark(v) {
     var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), w = 84, h = 22, dx = w / (v.length - 1);
@@ -114,12 +179,13 @@
       (o.i ? '<img src="' + esc(mare) + '" alt="' + esc(o.t) + '" ' + (i < 4 ? "" : 'loading="lazy" ') + 'decoding="async" referrerpolicy="no-referrer" width="275" height="206"' + (mare !== o.i ? ' data-t="' + esc(o.i) + '"' : "") + ' onload="this.parentNode.classList.add(\'ok\')" onerror="' + (mare !== o.i ? "if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}" : "") + 'this.parentNode.classList.add(\'fara\')">' : "") + (o.n ? '<span class="minim-poza" title="' + esc(D.en || "") + '">' + ICON_JOS + esc(D.es || "Preț minim urmărit") + "</span>" : "") + "</a>";
     var k = D.k && D.k[o.m], mn = D.m[o.m] || o.m;
     var cupon = k ? '<div class="cupon" title="Introdu codul în coș. Prețul afișat nu îl include."><span class="cupon-et">Cupon <b>' + esc(k.cod) + "</b><small>" + esc(k.text) + ' în coș</small></span><button type="button" class="copiaza" data-cod="' + esc(k.cod) + '">Copiază</button></div>' : "";
-    return '<article class="card" data-c="' + esc(o.c || "") + '" data-s="' + esc(o.s || "") + '">' + poza + '<span class="badge">-' + o.r2 + '%</span>' + (o.w ? '<span class="nou-b" title="Ofertă apărută la ultima actualizare a prețurilor">NOU</span>' : "") +
+    return '<article class="card" data-c="' + esc(o.c || "") + '" data-s="' + esc(o.s || "") + '" data-id="' + esc(o.id) + '" data-m="' + esc(o.m) + '">' + poza + '<span class="badge">-' + o.r2 + '%</span>' + (o.w ? '<span class="nou-b" title="Ofertă apărută la ultima actualizare a prețurilor">NOU</span>' : "") +
       '<button class="fav" type="button" data-id="' + esc(o.id) + '" data-p="' + o.p + '" aria-pressed="false" aria-label="Adaugă la favorite">' + ICON_INIMA + "</button>" +
       '<a class="titlu" href="' + esc(pp) + '">' + esc(o.t) + "</a>" +
       '<span class="magazin"><a href="/magazin/' + esc(o.m) + '/">' + esc(mn) + "</a>" + (o.x ? '<span class="cond">' + COND[o.x] + "</span>" : "") + "</span>" +
       '<div class="pretrand"><span class="pret">' + lei(o.p) + '</span><span class="vechi"' + (o.r ? ' title="Preț de referință afișat de magazin"' : "") + ">" + lei(o.v) + "</span></div>" +
       '<span class="econ-txt">Economisești ' + lei(o.v - o.p) + "</span>" + istMini(o) +
+      (D.T && D.T[o.m] ? '<span class="verif" data-t="' + esc(D.T[o.m]) + '" title="Ultima verificare a prețului făcută de Pretino. Prețul se poate schimba; verifică-l în magazin.">' + ICON_BIFA + "<span>" + esc(verifText(D.T[o.m])) + "</span></span>" : "") +
       cupon + '<a class="btn" href="' + esc(o.u) + '" rel="sponsored nofollow noopener" target="_blank" aria-label="Vezi oferta la ' + esc(mn) + ' (se deschide în magazin, fereastră nouă)" title="Se deschide în magazin">Vezi la ' + esc(mn) + " " + ICON_EXTERN + "</a></article>";
   }
 
@@ -127,6 +193,7 @@
   var ICON_INIMA = svg('<path d="M12 20.500s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.500a4.300 4.300 0 0 1 7.500 2.800c0 5.600-7.500 10.200-7.500 10.200Z"/>');
   var ICON_EXTERN = svg('<path d="M7 17 17 7M9 7h8v8"/>');
   var ICON_JOS = svg('<path d="M12 5v14M6 13l6 6 6-6"/>');
+  var ICON_BIFA = svg('<path d="M12 3 4.500 6v5.500c0 4.400 3.200 8.200 7.500 9.500 4.300-1.300 7.500-5.100 7.500-9.500V6L12 3Z"/><path d="m8.700 12.200 2.300 2.300 4.400-4.600"/>');
 
   /* ---------- cautare cu sugestii (antet) ---------- */
   var form = $("cautare");
@@ -233,22 +300,10 @@
     if (navigator.share && matchMedia("(pointer:coarse)").matches) { navigator.share({ url: u, title: document.title }).catch(function () {}); return; }
     try { navigator.clipboard.writeText(u).then(gata, gata); } catch (e) { gata(); }
   });
-  // vitrina prima pagina: butoanele caruselului „Ofertele zilei” si numaratoarea pana la Black Friday
+  // vitrina prima pagina: butoanele caruselului „Ofertele zilei”
   document.querySelectorAll(".car-b").forEach(function (b) {
     b.addEventListener("click", function () { var sir = b.closest("section").querySelector("[data-carusel]"); if (sir) sir.scrollBy({ left: Number(b.getAttribute("data-dir")) * sir.clientWidth * 0.9, behavior: "smooth" }); });
   });
-  var bf = document.querySelector("[data-bf]");
-  if (bf) {
-    var t0 = Date.parse(bf.getAttribute("data-bf")), t1 = Date.parse(bf.getAttribute("data-stop"));
-    var bucata = function (n, e) { return "<span><b>" + n + "</b>" + e + "</span>"; };
-    var tic = function () {
-      var r = t0 - Date.now();
-      if (r <= 0) { bf.innerHTML = Date.now() < t1 ? bucata("LIVE", "acum") : ""; return; }
-      var z = Math.floor(r / 864e5), o = Math.floor(r % 864e5 / 36e5), m = Math.floor(r % 36e5 / 6e4);
-      bf.innerHTML = bucata(z, z === 1 ? "zi" : "zile") + bucata(o, "ore") + bucata(m, "min");
-    };
-    tic(); setInterval(tic, 30000);
-  }
 
   /* ---------- interesele vizitatorului (DOAR in browserul lui, fara cookie-uri) + vitrina care se schimba la fiecare vizita ---------- */
   var INT_K = "pretino-interese", REC_K = "pretino-recent";
@@ -284,7 +339,8 @@
   }).catch(function () {});
   // greutatea unei oferte pentru vizitator: 1 fara interese; mai mare la categoriile / subcategoriile la care s-a uitat
   var totC = 0, totS = 0; for (var kc in interese.c) totC += interese.c[kc]; for (var ks in interese.s) totS += interese.s[ks];
-  function greutate(o) { return 1 + (totC ? 8 * (interese.c[o.c] || 0) / totC : 0) + (totS ? 6 * (interese.s[o.c + "/" + o.s] || 0) / totS : 0); }
+  var POP = {}; // id oferta -> scor (cele mai apasate de vizitatori primesc o sansa mai mare in vitrina)
+  function greutate(o) { return 1 + (totC ? 8 * (interese.c[o.c] || 0) / totC : 0) + (totS ? 6 * (interese.s[o.c + "/" + o.s] || 0) / totS : 0) + (POP[o.id] ? 2 + POP[o.id] / 10 : 0); }
   function cheieAleatoare(o) { if (o._rk === undefined) o._rk = Math.pow(Math.random(), 1 / greutate(o)); return o._rk; } // tragere ponderata (Efraimidis-Spirakis)
   function alege(l, n, maxMag) {
     var s = l.slice().sort(function (a, b) { return cheieAleatoare(b) - cheieAleatoare(a); }), r = [], pm = {};
@@ -301,7 +357,11 @@
     });
     if (!zi && !top) return;
     var ver = ((document.querySelector('link[href^="/stil.css"]') || {}).href || "").split("v=")[1] || "";
-    fetch("/vitrina.json?v=" + ver).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (D) {
+    // ofertele cele mai apasate de vizitatori (ultimele 14 zile, panou /_s/p); daca lipsesc, vitrina merge normal
+    var pop = /(^|\.)pretino\.ro$/.test(location.hostname) ? fetch("/_s/p").then(function (r) { return r.ok ? r.json() : { o: [] }; }).catch(function () { return { o: [] }; }) : Promise.resolve({ o: [] });
+    Promise.all([fetch("/vitrina.json?v=" + ver).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }), pop]).then(function (rez) {
+      var D = rez[0], P = {}; ((rez[1] && rez[1].o) || []).forEach(function (x, i) { if (x && x[0]) P[x[0]] = 40 - i; });
+      POP = P;
       D.o.forEach(function (o) { o.r2 = Math.round((1 - o.p / o.v) * 100); });
       VIT = D;
       var folosite = {}, ziId = {};
@@ -336,6 +396,12 @@
         tabs.addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) arata(b.getAttribute("data-c") || null); });
         arata(catPreferata && nr[catPreferata] >= 8 ? catPreferata : null);
       }
+      // 3b) Populare: ofertele la care au dat click cei mai multi vizitatori (doar cele inca in vitrina.json)
+      var vp = $("vit-populare");
+      if (vp) {
+        var lpop = D.o.filter(function (o) { return POP[o.id]; }).sort(function (a, b) { return POP[b.id] - POP[a.id]; }).slice(0, 12);
+        if (lpop.length >= 4) vp.innerHTML = '<section class="rand" aria-label="Cele mai populare oferte"><div class="rand-cap"><h2>Cele mai populare oferte<small>după click-urile vizitatorilor Pretino</small></h2></div><div class="rand-sir">' + lpop.map(function (o) { return card(o, 9, D); }).join("") + "</div></section>";
+      }
       // 4) Vazute recent: ofertele pe care vizitatorul le-a deschis (doar cele inca in bazin)
       var vr = $("vit-recent"), rec = []; try { rec = JSON.parse(store.get(REC_K) || "[]"); } catch (e) {}
       if (vr && rec.length) {
@@ -353,7 +419,8 @@
   })();
   function slide(o, D) {
     var mn = D.m[o.m] || o.m, u = esc(o.u), ext = ' rel="sponsored nofollow noopener" target="_blank"';
-    return '<article class="zi-slide" data-c="' + esc(o.c) + '" data-s="' + esc(o.s || "") + '" data-id="' + esc(o.id) + '"><a class="zi-poza" href="' + u + '"' + ext + ' tabindex="-1" aria-hidden="true"><img src="' + esc(imgMare(o.i)) + '" alt="' + esc(o.t) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="320" height="240" onerror="this.parentNode.classList.add(\'fara\')"></a><div class="zi-info"><span class="zi-red">-' + o.r2 + '%</span><a class="zi-tit" href="' + u + '"' + ext + ">" + esc(o.t) + '</a><span class="zi-mag">la ' + esc(mn) + '</span><span class="zi-pret"><b>' + lei(o.p) + "</b><s>" + lei(o.v) + '</s></span><span class="zi-ec">Economisești ' + lei(o.v - o.p) + '</span><a class="btn zi-btn" href="' + u + '"' + ext + ">Vezi oferta " + ICON_EXTERN + "</a></div></article>";
+    var mare = imgMare(o.i);
+    return '<article class="zi-slide" data-c="' + esc(o.c) + '" data-s="' + esc(o.s || "") + '" data-id="' + esc(o.id) + '" data-m="' + esc(o.m) + '"><a class="zi-poza" href="' + u + '"' + ext + ' tabindex="-1" aria-hidden="true"><img src="' + esc(mare) + '" alt="' + esc(o.t) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="320" height="240"' + (mare !== o.i ? ' data-t="' + esc(o.i) + '"' : "") + ' onerror="if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}this.parentNode.classList.add(\'fara\')"></a><div class="zi-info"><span class="zi-red">-' + o.r2 + '%</span><a class="zi-tit" href="' + u + '"' + ext + ">" + esc(o.t) + '</a><span class="zi-mag">la ' + esc(mn) + '</span><span class="zi-pret"><b>' + lei(o.p) + "</b><s>" + lei(o.v) + '</s></span><span class="zi-ec">Economisești ' + lei(o.v - o.p) + '</span><a class="btn zi-btn" href="' + u + '"' + ext + ">Vezi oferta " + ICON_EXTERN + "</a></div></article>";
   }
   if (!main) return;
   var cfg = JSON.parse(main.getAttribute("data-lista"));
@@ -716,10 +783,12 @@
     if (document.visibilityState === "hidden") opreste(); else if (!vizibil) { vizibil = true; start = acum(); }
   });
   addEventListener("pagehide", opreste);
-  // click pe „Vezi oferta”/titlu/poza: se trimite doar magazinul (din cardul produsului), nu produsul si nu o identitate
+  // click pe „Vezi oferta”/titlu/poza spre magazin: magazinul, codul ofertei, categoria si titlul ofertei (pentru panou). Nimic despre vizitator.
   document.addEventListener("click", function (ev) {
-    var a = ev.target && ev.target.closest ? ev.target.closest("a[rel~=sponsored]") : null, card = a && a.closest("article"), m = card && card.querySelector(".magazin a");
-    var slug = m && (m.getAttribute("href") || "").match(/^\/magazin\/([a-z0-9-]+)\/$/);
-    if (slug) trimite({ e: "c", c: location.pathname, m: slug[1] });
+    var a = ev.target && ev.target.closest ? ev.target.closest("a[rel~=sponsored]") : null, box = a && a.closest("[data-m]");
+    var m = box && box.getAttribute("data-m");
+    if (!m || !/^[a-z0-9-]{2,40}$/.test(m)) return;
+    var tEl = box.querySelector(".titlu, .zi-tit, .cmp-r > a, h1") || document.querySelector(".prod h1");
+    trimite({ e: "c", c: location.pathname, m: m, o: box.getAttribute("data-id") || "", k: box.getAttribute("data-c") || "", t: tEl ? tEl.textContent.trim().slice(0, 120) : "" });
   }, true);
 })();

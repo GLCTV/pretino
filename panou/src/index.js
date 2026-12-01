@@ -5,7 +5,7 @@ import PostalMime from "postal-mime";
 import { verificaAccess, verificaParola, areAntetParola } from "./auth.js";
 import { htmlInText, taie, valideazaTrimitere, corpResend, adresa } from "./mail.js";
 import { pagina } from "./ui.js";
-import { colecteaza, statistici } from "./stat.js";
+import { colecteaza, statistici, populare } from "./stat.js";
 
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const LIMITA_ORA = 30, LIMITA_10MIN = 20, ESECURI_MAX = 10, ZILE_PASTRARE = 180;
@@ -44,11 +44,11 @@ export default {
   },
 
   // ---- panou + API ----
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url), { pathname: p } = url;
-    // Pe domeniul site-ului (rutele pretino.ro/_s/* si www.pretino.ro/_s/*) se serveste DOAR colectarea anonima de statistici, niciodata panoul.
+    // Pe domeniul site-ului (rutele pretino.ro/_s/* si www.pretino.ro/_s/*) se serveste DOAR colectarea anonima de statistici (/_s/c) si lista publica a ofertelor populare (/_s/p), niciodata panoul.
     const gazdaSite = new URL(env.SITE_URL).hostname;
-    if (url.hostname === gazdaSite || url.hostname === "www." + gazdaSite) return p === "/_s/c" ? colecteaza(request, env) : J({ eroare: "Negasit." }, 404);
+    if (url.hostname === gazdaSite || url.hostname === "www." + gazdaSite) return p === "/_s/c" ? colecteaza(request, env) : p === "/_s/p" && request.method === "GET" ? populare(request, env, ctx) : J({ eroare: "Negasit." }, 404);
     if (request.method !== "GET" && request.method !== "HEAD") {
       const origin = request.headers.get("Origin");
       if (origin && origin !== url.origin) return J({ eroare: "Origine nepermisa." }, 403);

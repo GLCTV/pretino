@@ -59,6 +59,7 @@ const I = {
   reset: '<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/>',
   extern: '<path d="M7 17 17 7M9 7h8v8"/>',
   "jos-pret": '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  bifa: '<path d="M12 3 4.500 6v5.500c0 4.400 3.200 8.200 7.500 9.500 4.300-1.300 7.500-5.100 7.500-9.500V6L12 3Z"/><path d="m8.700 12.200 2.300 2.300 4.400-4.600"/>',
   x: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
 export const icoana = (nume, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${I[nume] ?? I.cos}</svg>`;

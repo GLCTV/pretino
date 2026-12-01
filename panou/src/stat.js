@@ -23,7 +23,7 @@ export async function colecteaza(request, env, acum = Date.now()) {
     const ua = request.headers.get("User-Agent") ?? "";
     if (esteBot(ua)) return R204();
     const txt = await request.text();
-    if (txt.length > 500) return R204();
+    if (txt.length > 800) return R204();
     const d = JSON.parse(txt), pid = String(d?.p ?? "");
     if (d?.e !== "c" && !/^[a-f0-9]{16}$/.test(pid)) return R204();
     const zi = ziRO(acum), ip = request.headers.get("CF-Connecting-IP") ?? "", v = await codVizitator(zi, ip, ua, env.STATS_SALT || env.PANOU_KEY || "pretino");
@@ -40,6 +40,8 @@ export async function colecteaza(request, env, acum = Date.now()) {
       const n = await env.DB.prepare("SELECT COUNT(*) n FROM clickuri WHERE zi=? AND v=?").bind(zi, v).first();
       if ((n?.n ?? 0) >= MAX_PE_ZI) return R204();
       await env.DB.prepare("INSERT INTO clickuri (zi,t,v,cale,mag) VALUES (?,?,?,?,?)").bind(zi, acum, v, cale, mag).run();
+      const of = String(d.o ?? ""), cat = String(d.k ?? ""), tit = String(d.t ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
+      if (/^[a-z0-9-]{3,60}$/i.test(of)) await env.DB.prepare("INSERT INTO clickuri_oferte (zi,t,v,cale,mag,oferta,cat,titlu) VALUES (?,?,?,?,?,?,?,?)").bind(zi, acum, v, cale, mag, of, /^[a-z0-9-]{0,40}$/.test(cat) ? cat : "", tit).run();
     } else if (d.e === "t") {
       const s = Math.max(0, Math.min(SEC_MAX, Math.round(Number(d.s) || 0)));
       await env.DB.prepare("UPDATE vizite SET sec=MAX(sec,?) WHERE pid=? AND v=?").bind(s, pid, v).run();
@@ -52,7 +54,7 @@ export async function colecteaza(request, env, acum = Date.now()) {
 export async function statistici(env, zile, acum = Date.now()) {
   zile = Math.max(1, Math.min(365, Math.round(Number(zile)) || 30));
   const start = ziRO(acum - (zile - 1) * 864e5);
-  const [pz, pg, sr, ck, dv, ac, ct] = await Promise.all([
+  const [pz, pg, sr, ck, dv, ac, ct, co, cc, cp] = await Promise.all([
     env.DB.prepare(`WITH x AS (SELECT zi, v, sec, CASE WHEN LAG(t) OVER (PARTITION BY zi, v ORDER BY t) IS NULL OR t - LAG(t) OVER (PARTITION BY zi, v ORDER BY t) > ? THEN 1 ELSE 0 END nou FROM vizite WHERE zi>=?)
       SELECT zi, COUNT(*) vizualizari, SUM(nou) vizite, COUNT(DISTINCT v) vizitatori, SUM(sec) sec FROM x GROUP BY zi`).bind(PAUZA_VIZITA_MS, start).all(),
     env.DB.prepare("SELECT cale, COUNT(*) n, AVG(CASE WHEN sec>0 THEN sec END) medie FROM vizite WHERE zi>=? GROUP BY cale ORDER BY n DESC LIMIT 15").bind(start).all(),
@@ -61,6 +63,9 @@ export async function statistici(env, zile, acum = Date.now()) {
     env.DB.prepare("SELECT dev, COUNT(*) n FROM vizite WHERE zi>=? GROUP BY dev").bind(start).all(),
     env.DB.prepare("SELECT COUNT(DISTINCT v) n FROM vizite WHERE t>?").bind(acum - 5 * 60e3).first(),
     env.DB.prepare("SELECT COUNT(*) n FROM clickuri WHERE zi>=?").bind(start).first(),
+    env.DB.prepare("SELECT oferta, MAX(titlu) titlu, MAX(mag) mag, MAX(cat) cat, COUNT(*) n, COUNT(DISTINCT v||zi) persoane FROM clickuri_oferte WHERE zi>=? GROUP BY oferta ORDER BY n DESC LIMIT 25").bind(start).all(),
+    env.DB.prepare("SELECT cat, COUNT(*) n FROM clickuri_oferte WHERE zi>=? AND cat!='' GROUP BY cat ORDER BY n DESC LIMIT 15").bind(start).all(),
+    env.DB.prepare("SELECT cale, COUNT(*) n FROM clickuri_oferte WHERE zi>=? GROUP BY cale ORDER BY n DESC LIMIT 15").bind(start).all(),
   ]);
   const dupa = new Map(pz.results.map((r) => [r.zi, r]));
   const pe_zi = [];
@@ -69,5 +74,21 @@ export async function statistici(env, zile, acum = Date.now()) {
     pe_zi.push({ zi, vizualizari: r.vizualizari ?? 0, vizite: r.vizite ?? 0, vizitatori: r.vizitatori ?? 0, sec: r.sec ?? 0 });
   }
   const suma = (a) => a.reduce((t, r) => ({ vizualizari: t.vizualizari + r.vizualizari, vizite: t.vizite + r.vizite, vizitatori: t.vizitatori + r.vizitatori, sec: t.sec + r.sec }), { vizualizari: 0, vizite: 0, vizitatori: 0, sec: 0 });
-  return { zile, start, total: suma(pe_zi), azi: pe_zi[pe_zi.length - 1], pe_zi, pagini: pg.results.map((r) => ({ cale: r.cale, n: r.n, medie: r.medie == null ? null : Math.round(r.medie) })), surse: sr.results, clickuri: ck.results, clickuri_total: ct?.n ?? 0, dispozitive: Object.fromEntries(dv.results.map((r) => [r.dev, r.n])), acum: ac?.n ?? 0 };
+  return { zile, start, total: suma(pe_zi), azi: pe_zi[pe_zi.length - 1], pe_zi, pagini: pg.results.map((r) => ({ cale: r.cale, n: r.n, medie: r.medie == null ? null : Math.round(r.medie) })), surse: sr.results, clickuri: ck.results, clickuri_total: ct?.n ?? 0, oferte_click: co.results, categorii_click: cc.results, pagini_click: cp.results, dispozitive: Object.fromEntries(dv.results.map((r) => [r.dev, r.n])), acum: ac?.n ?? 0 };
+}
+
+// GET /_s/p (public, pe domeniul site-ului): cele mai apasate oferte din ultimele 14 zile, doar coduri de oferta si numar de click-uri
+// (fara persoane, fara pagini). Site-ul le foloseste pe prima pagina („Cele mai apreciate de vizitatori”). Cache 30 de minute.
+export async function populare(request, env, ctx, acum = Date.now()) {
+  const cheie = new Request(new URL("/_s/p", request.url).toString(), { method: "GET" });
+  const cache = caches.default, gasit = await cache.match(cheie);
+  if (gasit) return gasit;
+  let o = [];
+  try {
+    const r = await env.DB.prepare("SELECT oferta, COUNT(DISTINCT v||zi) n FROM clickuri_oferte WHERE zi>=? GROUP BY oferta ORDER BY n DESC, MAX(t) DESC LIMIT 40").bind(ziRO(acum - 13 * 864e5)).all();
+    o = r.results.map((x) => [x.oferta, x.n]);
+  } catch (e) { console.error("populare:", e?.message); }
+  const raspuns = new Response(JSON.stringify({ o }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=1800" } });
+  if (ctx?.waitUntil) ctx.waitUntil(cache.put(cheie, raspuns.clone()));
+  return raspuns;
 }

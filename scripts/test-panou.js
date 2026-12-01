@@ -94,8 +94,8 @@ async function testeStatistici(ok) {
   const u = (ip) => sq.prepare("SELECT v FROM vizite WHERE pid=?").get(ip).v;
   ok(u(pid(1)) === u(pid(2)) && u(pid(1)) !== u(pid(4)), "statistici: acelasi vizitator in aceeasi zi are acelasi cod");
 
-  await post({ e: "c", c: "/", m: "evomag" }, { acum: T0 + 5e3 });
-  await post({ e: "c", c: "/", m: "evomag" }, { acum: T0 + 6e3, ip: "2.2.2.2" });
+  await post({ e: "c", c: "/", m: "evomag", o: "ps-abc123", k: "electronice", t: "Laptop <b>X</b>" }, { acum: T0 + 5e3 });
+  await post({ e: "c", c: "/", m: "evomag", o: "ps-abc123", k: "electronice", t: "Laptop X" }, { acum: T0 + 6e3, ip: "2.2.2.2" });
   await post({ e: "c", c: "/", m: "<x>" });
   const s = await statistici(env, 1, T0 + 3 * 3600e3);
   ok(s.azi.zi === "2026-11-03" && s.azi.vizualizari === 5 && s.azi.vizitatori === 2, "statistici: pagini si vizitatori unici pe zi (" + JSON.stringify(s.azi) + ")");
@@ -103,6 +103,11 @@ async function testeStatistici(ok) {
   ok(s.total.sec === 40 + 80 + 1800 + 20 + 0, "statistici: suma timpilor");
   ok(s.pagini[0].cale === "/" && s.pagini[0].n === 3 && s.pagini[0].medie === 30, "statistici: top pagini cu timp mediu (fara zerouri): " + JSON.stringify(s.pagini[0]));
   ok(s.clickuri.length === 1 && s.clickuri[0].mag === "evomag" && s.clickuri[0].n === 2 && s.clickuri_total === 2 && s.dispozitive.d === 5, "statistici: click-uri pe magazin, dispozitive " + JSON.stringify([s.clickuri, s.clickuri_total, s.dispozitive]));
+  ok(s.oferte_click.length === 1 && s.oferte_click[0].oferta === "ps-abc123" && s.oferte_click[0].n === 2 && s.oferte_click[0].persoane === 2 && !/[<>]/.test(s.oferte_click[0].titlu) && s.categorii_click[0].cat === "electronice" && s.pagini_click[0].cale === "/", "statistici: click-uri pe oferte, categorii si pagini " + JSON.stringify(s.oferte_click));
+  { const { populare } = await import("../panou/src/stat.js"); const memorie = new Map();
+    globalThis.caches = { default: { match: async (r) => memorie.get(r.url), put: async (r, x) => { memorie.set(r.url, x); } } };
+    const r = await populare(new Request("https://pretino.ro/_s/p"), env, { waitUntil: (p) => p }, T0 + 3600e3);
+    const j = await r.json(); ok(j.o.length === 1 && j.o[0][0] === "ps-abc123" && j.o[0][1] === 2 && /max-age=1800/.test(r.headers.get("cache-control")), "statistici: lista publica /_s/p = doar coduri de oferte si numar de persoane, cu cache " + JSON.stringify(j)); }
   ok(s.acum === 0 && (await statistici(env, 1, T0 + 2 * 60e3)).acum === 2, "statistici: vizitatori activi in ultimele 5 minute");
   ok(s.surse.length === 2 && s.surse.some((r) => r.ref === "facebook.com"), "statistici: surse (domenii fara www)");
   await post({ e: "v", p: pid(8), c: "/" }, { acum: T0 + 86400e3 });

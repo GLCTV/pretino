@@ -29,3 +29,6 @@ CREATE INDEX IF NOT EXISTS idx_vizite_zi ON vizite(zi, v, t);
 -- clickuri catre magazine (butonul „Vezi oferta”): doar magazinul si pagina, fara date personale
 CREATE TABLE IF NOT EXISTS clickuri (id INTEGER PRIMARY KEY AUTOINCREMENT, zi TEXT NOT NULL, t INTEGER NOT NULL, v TEXT NOT NULL, cale TEXT NOT NULL, mag TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_clickuri_zi ON clickuri(zi, mag);
+-- clickuri pe oferte (v1.78): ce oferta, din ce categorie si de pe ce pagina; titlul doar pentru afisare in panou. Fara date personale.
+CREATE TABLE IF NOT EXISTS clickuri_oferte (id INTEGER PRIMARY KEY AUTOINCREMENT, zi TEXT NOT NULL, t INTEGER NOT NULL, v TEXT NOT NULL, cale TEXT NOT NULL, mag TEXT NOT NULL, oferta TEXT NOT NULL, cat TEXT NOT NULL DEFAULT '', titlu TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_clo_zi ON clickuri_oferte(zi, oferta);

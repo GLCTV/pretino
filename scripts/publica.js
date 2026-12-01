@@ -1,7 +1,8 @@
 // PUBLICARE LIVE Pretino – pornită DOAR manual (butonul „PUBLICĂ LIVE” din program). Nu rulează la push.
 // Cere --live explicit; refuză build demo, ramuri diferite de main, modificări necomise sau main nepus pe GitHub.
 import { execSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { CF_PAGES_PROJECT, SITE_URL } from "../src/config.js";
 import { incarcaSecrete, caleSecrete } from "./lib/secrete.js";
 
@@ -39,14 +40,30 @@ if (JSON.parse(readFileSync("dist/version.json", "utf8")).demo) stop("build demo
 { const necompletat = ["despre", "contact", "confidentialitate", "cookies", "termeni"].filter((p) => readFileSync(`dist/${p}/index.html`, "utf8").includes("[COMPLETEAZĂ")); if (necompletat.length) stop(`paginile legale au câmpuri necompletate (${necompletat.join(", ")}). Completează OPERATOR în src/config.js (nume, email).`); }
 rulez("bunx", ["wrangler@latest", "pages", "deploy", "dist", `--project-name=${CF_PAGES_PROJECT}`, "--branch=main", "--commit-dirty=true"]);
 
+// Panoul de control (panou.pretino.ro) se actualizeaza automat aici DOAR cand codul lui s-a schimbat de la ultima instalare
+// (amprenta panou/src + schema + sablon in .pretino-local/panou-publicat.txt). O eroare la panou nu opreste publicarea site-ului.
+const actualizeazaPanou = () => {
+  try {
+    const fis = ["panou/schema.sql", "panou/wrangler.sablon.jsonc", "panou/package.json", ...readdirSync("panou/src").sort().map((f) => "panou/src/" + f)];
+    const amp = createHash("sha256").update(fis.map((f) => f + "\n" + readFileSync(f, "utf8")).join("\n")).digest("hex");
+    const fisAmp = ".pretino-local/panou-publicat.txt";
+    if (existsSync(fisAmp) && readFileSync(fisAmp, "utf8").trim() === amp) return;
+    console.log("\nPanoul de control s-a schimbat: il actualizez (panou.pretino.ro)…");
+    const r = spawnSync("bun", ["scripts/panou-deploy.js", "--deploy"], { stdio: "inherit", env, shell: true });
+    if (r.status === 0) { mkdirSync(".pretino-local", { recursive: true }); writeFileSync(fisAmp, amp); console.log("Panoul de control a fost actualizat."); }
+    else console.warn("Avertisment: panoul de control NU s-a putut actualiza (site-ul e publicat). Reincearca: bun scripts/panou-deploy.js --deploy");
+  } catch (e) { console.warn("Avertisment: verificarea panoului a esuat: " + e.message); }
+};
+
 const sha = sh("git rev-parse HEAD");
 for (let i = 0; i < 12; i++) {
   for (const base of [SITE_URL, `https://${CF_PAGES_PROJECT}.pages.dev`]) {
     try {
       const j = await (await fetch(`${base}/version.json?x=${Date.now()}`, { signal: AbortSignal.timeout(10000) })).json();
-      if (j.sha === sha) { console.log(`Verificat online pe ${base}: ${sha.slice(0, 7)}`); process.exit(0); }
+      if (j.sha === sha) { console.log(`Verificat online pe ${base}: ${sha.slice(0, 7)}`); actualizeazaPanou(); process.exit(0); }
     } catch {}
   }
   await new Promise((r) => setTimeout(r, 5000));
 }
+actualizeazaPanou();
 stop("publicat, dar versiunea nouă nu s-a văzut încă online (verifică în Cloudflare).");

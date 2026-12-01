@@ -94,7 +94,7 @@
   }
   var COND = { 1: "Resigilat", 2: "Refurbished" };
   // PC Garage: miniatura -> varianta mare (cu revenire la miniatura daca nu exista)
-  function imgMare(u) { return /^https:\/\/\d\.grgs\.ro\/images\/products\/.+\/thumbnails\//.test(u) ? u.replace("/thumbnails/", "/") : u; }
+  function imgMare(u) { return /^https:\/\/\d\.grgs\.ro\/images\/products\/.+\/thumbnails\//.test(u) ? u.replace("/thumbnails/", "/normal/") : u; }
   // istoricul pretului pe 30 de zile (aceeasi forma ca pe server)
   function spark(v) {
     var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), w = 84, h = 22, dx = w / (v.length - 1);

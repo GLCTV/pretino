@@ -21,7 +21,7 @@ if (!exe) { console.log("EROARE: nu am găsit Chrome sau Edge pe acest PC."); pr
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const lei = (n) => `${Number(n).toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} lei`;
 const red = (o) => Math.round((1 - o.p / o.v) * 100);
-const imgMare = (u) => (/^https:\/\/\d\.grgs\.ro\/images\/products\/.+\/thumbnails\//.test(u) ? u.replace("/thumbnails/", "/") : u);
+const imgMare = (u) => (/^https:\/\/\d\.grgs\.ro\/images\/products\/.+\/thumbnails\//.test(u) ? u.replace("/thumbnails/", "/normal/") : u);
 
 // aceeasi alegere ca „Ofertele zilei” de pe prima pagina: economie mare in lei, pret >= 150 lei, cu poza, maxim 2 oferte pe magazin
 const peMag = {};

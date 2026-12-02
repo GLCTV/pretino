@@ -6,6 +6,7 @@
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var norm = function (s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
   var lei = function (n) { return Number(n).toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " lei"; };
+  var leiSup = function (n) { var x = Number(n).toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).split(","); return x[0] + "<sup>," + x[1] + "</sup> lei"; };
   var $ = function (id) { return document.getElementById(id); };
   // „Preț verificat azi, 22:29” / „ieri, 22:29” / „28 nov., 22:29” (ora Romaniei), din data ultimei verificari a magazinului
   var ziRo = function (t) { return new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Bucharest" }); };
@@ -183,7 +184,7 @@
       '<button class="fav" type="button" data-id="' + esc(o.id) + '" data-p="' + o.p + '" aria-pressed="false" aria-label="Adaugă la favorite">' + ICON_INIMA + "</button>" +
       '<a class="titlu" href="' + esc(pp) + '">' + esc(o.t) + "</a>" +
       '<span class="magazin"><a href="/magazin/' + esc(o.m) + '/">' + esc(mn) + "</a>" + (o.x ? '<span class="cond">' + COND[o.x] + "</span>" : "") + "</span>" +
-      '<div class="pretrand"><span class="pret">' + lei(o.p) + '</span><span class="vechi"' + (o.r ? ' title="Preț de referință afișat de magazin"' : "") + ">" + lei(o.v) + "</span></div>" +
+      '<div class="pretrand"><span class="pret">' + leiSup(o.p) + '</span><span class="vechi"' + (o.r ? ' title="Preț de referință afișat de magazin"' : "") + ">" + lei(o.v) + '</span><a class="btn-sq" href="' + esc(o.u) + '" rel="sponsored nofollow noopener" target="_blank" aria-label="Vezi oferta la ' + esc(mn) + ' (se deschide în magazin, fereastră nouă)">' + ICON_EXTERN + "</a></div>" +
       '<span class="econ-txt">Economisești ' + lei(o.v - o.p) + "</span>" + istMini(o) +
       (D.T && D.T[o.m] ? '<span class="verif" data-t="' + esc(D.T[o.m]) + '" title="Ultima verificare a prețului făcută de Pretino. Prețul se poate schimba; verifică-l în magazin.">' + ICON_BIFA + "<span>" + esc(verifText(D.T[o.m])) + "</span></span>" : "") +
       cupon + '<a class="btn" href="' + esc(o.u) + '" rel="sponsored nofollow noopener" target="_blank" aria-label="Vezi oferta la ' + esc(mn) + ' (se deschide în magazin, fereastră nouă)" title="Se deschide în magazin">Vezi la ' + esc(mn) + " " + ICON_EXTERN + "</a></article>";

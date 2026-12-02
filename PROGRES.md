@@ -337,3 +337,11 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - Încredere: pe fiecare card „Preț verificat azi/ieri, HH:MM” (ora ultimei verificări reușite a magazinului, `VERIF` din data/actualizat.json; `T` în cauta-index.json și vitrina.json), lângă „Cel mai mic preț din 30 de zile” existent.
 - Corectat: titlul paginilor de produs cu cod (#XXXXXX) putea avea 76 de caractere (limita 75).
 - Teste: test nou pentru click-uri pe oferte și /_s/p; aceleași 5 eșecuri vechi (cupon index, seo ghid x2, campanii x2).
+
+## v1.79 (2026-12-02) – design nou în stilul eMAG (desktop + telefon)
+- Aprobat de Laur pe machetă (canvas „Pretino – redesign în stil eMAG”). Pus direct pe main la cererea lui.
+- Antet: bară de sus cu cuponul PC Garage, rândul logo + căutare + favorite + temă, bară colorată de navigare (Ofertele zilei, Cele mai mari reduceri, Prețuri scăzute azi, Cadouri, Magazine, Ghiduri, „Cum verificăm reducerile”), apoi categoriile cu pictograme premium (plăci cu degradeu în culoarea categoriei). Antetul rămâne lipit sus; pe telefon bara colorată se ascunde la derulare.
+- Prima pagină: meniu de categorii în stânga (cu numărul de oferte) + banner mare „Ofertele zilei”; banda „de ce Pretino” (număr real de oferte, reduceri reale, istoric de preț, prețuri verificate). Statistica veche din hero (oferte / magazine / cea mai mare reducere) a fost scoasă: numărul de magazine nu se mai afișează.
+- Carduri: poză pătrată, preț mare roșu cu zecimalele sus (`leiSup`, și în cauta.js), preț vechi deasupra, o singură etichetă colorată („Economisești …”), restul informațiilor în gri; în rândurile orizontale de pe prima pagină buton pătrat cu săgeată (`.btn-sq`), în liste butonul lat „Vezi la …”; schelet animat cât se încarcă poza.
+- Subsol pe coloane: marcă + contact, Categorii, Magazine, Pretino (pagini legale și ghiduri), apoi textul legal.
+- Verificat: build real (9.846 oferte), capturi desktop 1440 și telefon 390, temă închisă și deschisă, prima pagină și categorie; testele de grafică actualizate; aceleași 5 eșecuri vechi (cupon index, seo ghid x2, campanii x2).

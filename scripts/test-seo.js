@@ -146,10 +146,11 @@ export function testeSeo(ok) {
   ok(/href="\/categorie\/electronice\/"/.test(f404) && /name="q"/.test(f404), "ux: pagina 404 are căutare și categorii");
   // grafica: imagine Open Graph, carduri sociale, statistici reale pe prima pagina, ilustratie in culoarea categoriei
   ok(/property="og:image" content="https:\/\/[^"]+\/og\.png"/.test(home.html) && /name="twitter:card" content="summary_large_image"/.test(home.html) && /property="og:title"/.test(home.html) && existsSync("dist/og.png") && statSync("dist/og.png").size > 5000, "grafica: Open Graph + Twitter Card cu imagine 1200x630 existentă");
-  const st = home.html.match(/<ul class="hero-stat"[\s\S]*?<\/ul>/);
-  ok(!!st && /<b>[\d.]+<\/b>/.test(st[0]), "grafica: prima pagină are statistici din catalog (număr de oferte, magazine)");
+  const st = home.html.match(/<ul class="incredere"[\s\S]*?<\/ul>/);
+  ok(!!st && /<b>[\d.]+ oferte<\/b>/.test(st[0]) && !/class="hero-stat"/.test(home.html), "grafica: prima pagină arată numărul real de oferte din catalog (banda „de ce Pretino”), fără numărul de magazine");
+  ok(/<nav class="cat-meniu"/.test(home.html) && /<nav class="bara-nav"/.test(home.html) && /class="cat-ic"/.test(home.html), "grafica: bara colorată, meniul de categorii și pictogramele premium apar pe prima pagină");
   ok(/<svg class="ilu"/.test(P.get("/categorie/electronice/").html) && /\.ilu \.a\{fill:url\(#gc\)\}/.test(readFileSync("src/stil.css", "utf8")), "grafica: ilustrația din hero folosește culoarea categoriei (clase .ilu)");
-  ok(/<footer><div class="f-marca">/.test(home.html) && /class="f-legal"/.test(home.html), "grafica: subsolul are marca și textul legal în blocuri proprii");
+  ok(/<footer><div class="f-grid"><div class="f-marca">/.test(home.html) && /<nav class="f-col"/.test(home.html) && /class="f-legal"/.test(home.html), "grafica: subsolul are marca, coloane de linkuri și textul legal în blocuri proprii");
   // scene de categorie: fiecare categorie are propria ilustratie, subcategoriile folosesc placa cu pictograma lor
   const SCENE_CAT = ["electronice", "electrocasnice", "casa-si-gradina", "moda", "auto", "sport", "copii", "supermarket"];
   const sceneHtml = SCENE_CAT.map((k) => (P.get(`/categorie/${k}/`)?.html.match(/<svg class="ilu"[\s\S]*?<\/svg>/) ?? [""])[0]);

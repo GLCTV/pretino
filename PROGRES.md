@@ -345,3 +345,10 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - Carduri: poză pătrată, preț mare roșu cu zecimalele sus (`leiSup`, și în cauta.js), preț vechi deasupra, o singură etichetă colorată („Economisești …”), restul informațiilor în gri; în rândurile orizontale de pe prima pagină buton pătrat cu săgeată (`.btn-sq`), în liste butonul lat „Vezi la …”; schelet animat cât se încarcă poza.
 - Subsol pe coloane: marcă + contact, Categorii, Magazine, Pretino (pagini legale și ghiduri), apoi textul legal.
 - Verificat: build real (9.846 oferte), capturi desktop 1440 și telefon 390, temă închisă și deschisă, prima pagină și categorie; testele de grafică actualizate; aceleași 5 eșecuri vechi (cupon index, seo ghid x2, campanii x2).
+
+## v1.80 (2026-12-03) – mai multe clicuri: sugestii cu poză și preț, bara „Vezi oferta” pe telefon, „Cele mai accesate azi”
+- Căutare: sugestiile din antet arată poza mică, titlul pe 2 rânduri, magazinul, reducerea și prețul (zecimale sus, preț vechi tăiat). Lista se derulează pe telefon.
+- Pagina produsului (telefon și tabletă, sub 960px): bara de jos are acum poza, titlul, prețul roșu, reducerea și butonul „Vezi oferta”. Apare doar după ce butonul principal iese din ecran (IntersectionObserver, clasele `bara-js`/`bara-on` pe body); fără JS rămâne vizibilă ca înainte.
+- Prima pagină: rândul de populare a urcat imediat sub banda „de ce Pretino” și se numește „Cele mai accesate azi” (click-urile reale de azi, câmpul nou `a` din /_s/p). Dacă azi sunt sub 4 oferte, arată „Cele mai accesate în ultimele 14 zile”. Fiecare card are locul (#1, #2…).
+- Panou (worker): /_s/p întoarce și `a` = ofertele apăsate azi (ziua din România). Panoul se republică automat la PUBLICĂ LIVE (cod schimbat).
+- Verificat: build real, capturi desktop 1440 și telefon 390 (temă închisă și deschisă) pentru sugestii, „Cele mai accesate azi” (cu date simulate pentru /_s/p) și bara de jos; aceleași 5 eșecuri vechi la teste.

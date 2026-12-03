@@ -107,7 +107,7 @@ async function testeStatistici(ok) {
   { const { populare } = await import("../panou/src/stat.js"); const memorie = new Map();
     globalThis.caches = { default: { match: async (r) => memorie.get(r.url), put: async (r, x) => { memorie.set(r.url, x); } } };
     const r = await populare(new Request("https://pretino.ro/_s/p"), env, { waitUntil: (p) => p }, T0 + 3600e3);
-    const j = await r.json(); ok(j.o.length === 1 && j.o[0][0] === "ps-abc123" && j.o[0][1] === 2 && /max-age=1800/.test(r.headers.get("cache-control")), "statistici: lista publica /_s/p = doar coduri de oferte si numar de persoane, cu cache " + JSON.stringify(j)); }
+    const j = await r.json(); ok(Array.isArray(j.a) && j.o.length === 1 && j.o[0][0] === "ps-abc123" && j.o[0][1] === 2 && /max-age=1800/.test(r.headers.get("cache-control")), "statistici: lista publica /_s/p = doar coduri de oferte si numar de persoane, cu cache " + JSON.stringify(j)); }
   ok(s.acum === 0 && (await statistici(env, 1, T0 + 2 * 60e3)).acum === 2, "statistici: vizitatori activi in ultimele 5 minute");
   ok(s.surse.length === 2 && s.surse.some((r) => r.ref === "facebook.com"), "statistici: surse (domenii fara www)");
   await post({ e: "v", p: pid(8), c: "/" }, { acum: T0 + 86400e3 });

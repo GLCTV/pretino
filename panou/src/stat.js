@@ -77,18 +77,21 @@ export async function statistici(env, zile, acum = Date.now()) {
   return { zile, start, total: suma(pe_zi), azi: pe_zi[pe_zi.length - 1], pe_zi, pagini: pg.results.map((r) => ({ cale: r.cale, n: r.n, medie: r.medie == null ? null : Math.round(r.medie) })), surse: sr.results, clickuri: ck.results, clickuri_total: ct?.n ?? 0, oferte_click: co.results, categorii_click: cc.results, pagini_click: cp.results, dispozitive: Object.fromEntries(dv.results.map((r) => [r.dev, r.n])), acum: ac?.n ?? 0 };
 }
 
-// GET /_s/p (public, pe domeniul site-ului): cele mai apasate oferte din ultimele 14 zile, doar coduri de oferta si numar de click-uri
+// GET /_s/p (public, pe domeniul site-ului): cele mai apasate oferte din ultimele 14 zile (o) si de azi (a), doar coduri de oferta si numar de click-uri
 // (fara persoane, fara pagini). Site-ul le foloseste pe prima pagina („Cele mai apreciate de vizitatori”). Cache 30 de minute.
 export async function populare(request, env, ctx, acum = Date.now()) {
   const cheie = new Request(new URL("/_s/p", request.url).toString(), { method: "GET" });
   const cache = caches.default, gasit = await cache.match(cheie);
   if (gasit) return gasit;
-  let o = [];
+  let o = [], a = [];
   try {
     const r = await env.DB.prepare("SELECT oferta, COUNT(DISTINCT v||zi) n FROM clickuri_oferte WHERE zi>=? GROUP BY oferta ORDER BY n DESC, MAX(t) DESC LIMIT 40").bind(ziRO(acum - 13 * 864e5)).all();
     o = r.results.map((x) => [x.oferta, x.n]);
+    // doar azi (ziua din Romania): pentru randul „Cele mai accesate azi” de pe prima pagina
+    const z = await env.DB.prepare("SELECT oferta, COUNT(DISTINCT v) n FROM clickuri_oferte WHERE zi=? GROUP BY oferta ORDER BY n DESC, MAX(t) DESC LIMIT 40").bind(ziRO(acum)).all();
+    a = z.results.map((x) => [x.oferta, x.n]);
   } catch (e) { console.error("populare:", e?.message); }
-  const raspuns = new Response(JSON.stringify({ o }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=1800" } });
+  const raspuns = new Response(JSON.stringify({ o, a }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=1800" } });
   if (ctx?.waitUntil) ctx.waitUntil(cache.put(cheie, raspuns.clone()));
   return raspuns;
 }

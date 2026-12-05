@@ -12,12 +12,12 @@ Site static de oferte actuale din magazinele din România. Proiect independent (
 | `scripts/serve.js` | server local pentru preview |
 | `scripts/publica.js` | publicare LIVE (doar manual, cu `--live`) |
 | `scripts/test.js` | teste (build, independență, secrete, workflow-uri, versiune) |
-| `gui/Pretino.ps1`, `Pretino.bat` | programul Pretino (WPF) |
+| `gui/Pretino.ps1`, `gui/Porneste-ascuns.vbs`, `Pretino.bat` | programul Pretino (WPF); pornește fără fereastră CMD |
 | `versiune-program.txt` | versiunea proprie a programului |
 
 ## Instalare (o dată)
 1. Pune folderul proiectului pe PC (clonează `https://github.com/glctv/pretino`).
-2. Rulează `Pretino.bat` – instalează Git și Bun dacă lipsesc și deschide programul.
+2. Rulează `Pretino.bat` – instalează Git și Bun dacă lipsesc și deschide programul (fără fereastră CMD). Din program, butonul „Scurtătură pe Desktop” pune o iconiță Pretino care pornește programul direct.
 3. Secretele pentru publicare, în `%LOCALAPPDATA%\Pretino\` (`secrete.env` pentru Cloudflare, `feeduri.env` pentru feed-uri/coduri de afiliat) (nu în repo):
    ```
    CLOUDFLARE_API_TOKEN=...

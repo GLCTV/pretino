@@ -1,5 +1,9 @@
 # Programul Pretino (WPF). Versiunea proprie a programului e in ..\versiune-program.txt.
+# Fisierul trebuie sa ramana DOAR ASCII (PowerShell 5.1 il citeste ANSI): diacriticele se scriu ca entitati XML (&#x103; etc.).
+# Pornire fara fereastra CMD: Pretino.bat -> gui\Porneste-ascuns.vbs -> acest script (PowerShell ascuns).
 Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
 $Root = Split-Path -Parent $PSScriptRoot
 $AppVersion = (Get-Content (Join-Path $Root 'versiune-program.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)
 if (-not $AppVersion) { $AppVersion = '?' }
@@ -7,136 +11,413 @@ $env:Path = "$env:USERPROFILE\.bun\bin;$env:ProgramFiles\Git\cmd;$env:Path"
 $LogDir = Join-Path $Root 'logs'
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 $script:Proc = $null
+$script:ProcC = $null
 $script:Preview = $null
 $script:LogFile = $null
 $script:DupaProgram = $false
 $script:Oprit = $false
+$script:NrPeMagazin = @{}
+
+# Programul ruleaza fara consola: orice eroare grava se scrie in logs\eroare-program.txt si apare intr-un mesaj
+trap {
+  try { ("{0}  {1}`n{2}`n" -f (Get-Date), $_, $_.ScriptStackTrace) | Out-File (Join-Path $LogDir 'eroare-program.txt') -Append -Encoding UTF8 } catch {}
+  [void][System.Windows.MessageBox]::Show("Programul Pretino s-a oprit cu o eroare:`n`n$_`n`nDetalii in logs\eroare-program.txt - trimite captura acestui mesaj lui Claude.", 'Pretino - eroare', 'OK', 'Error')
+  exit 1
+}
 
 [xml]$xaml = @"
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Pretino v$AppVersion" Width="1060" Height="920" MinWidth="900" MinHeight="640" Background="#0b1220" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pretino v$AppVersion" Width="1200" Height="860" MinWidth="1000" MinHeight="660" WindowStartupLocation="CenterScreen"
+        WindowStyle="None" ResizeMode="CanResize" Background="#0a1110" Foreground="#e6eeec" FontFamily="Segoe UI" FontSize="13"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
   <Window.Resources>
-    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#f1f5f9"/></Style>
-    <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#f1f5f9"/></Style>
-    <Style TargetType="TextBox"><Setter Property="Background" Value="#0f172a"/><Setter Property="Foreground" Value="#f1f5f9"/><Setter Property="BorderBrush" Value="#334155"/><Setter Property="CaretBrush" Value="#f1f5f9"/><Setter Property="Padding" Value="6,4"/></Style>
-    <Style TargetType="ListBox"><Setter Property="Background" Value="#0f172a"/><Setter Property="Foreground" Value="#f1f5f9"/><Setter Property="BorderBrush" Value="#334155"/></Style>
-    <Style x:Key="Btn" TargetType="Button">
-      <Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="14,8"/><Setter Property="Margin" Value="0,0,8,6"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Background" Value="#334155"/>
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter>
-      <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.82"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger></Style.Triggers>
+    <!-- Logo Pretino: P teal + sageata in jos portocalie -->
+    <DrawingImage x:Key="LogoImg"><DrawingImage.Drawing><DrawingGroup>
+      <GeometryDrawing Brush="#00000000" Geometry="M0,0 H64 V64 H0 Z"/>
+      <GeometryDrawing Geometry="F0 M20,4 H38 A15,15 0 0 1 38,34 H32 V44 H20 Z M31.5,19 A5.5,5.5 0 1 0 42.5,19 A5.5,5.5 0 1 0 31.5,19 Z">
+        <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#5eead4" Offset="0"/><GradientStop Color="#14b8a6" Offset="1"/></LinearGradientBrush></GeometryDrawing.Brush>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M11,38 H41 L26,60 Z">
+        <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#fbbf24" Offset="0"/><GradientStop Color="#f97316" Offset="1"/></LinearGradientBrush></GeometryDrawing.Brush>
+      </GeometryDrawing>
+    </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+    <!-- Iconita aplicatiei (bara de activitati + scurtatura): patrat teal rotunjit -->
+    <DrawingImage x:Key="IconImg"><DrawingImage.Drawing><DrawingGroup>
+      <GeometryDrawing Brush="#0f766e"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,64,64" RadiusX="15" RadiusY="15"/></GeometryDrawing.Geometry></GeometryDrawing>
+      <DrawingGroup><DrawingGroup.Transform><TransformGroup><ScaleTransform ScaleX="0.78" ScaleY="0.78"/><TranslateTransform X="6" Y="6"/></TransformGroup></DrawingGroup.Transform>
+        <GeometryDrawing Brush="White" Geometry="F0 M20,4 H38 A15,15 0 0 1 38,34 H32 V44 H20 Z M31.5,19 A5.5,5.5 0 1 0 42.5,19 A5.5,5.5 0 1 0 31.5,19 Z"/>
+        <GeometryDrawing Brush="#fbbf24" Geometry="M11,38 H41 L26,60 Z"/>
+      </DrawingGroup>
+    </DrawingGroup></DrawingImage.Drawing></DrawingImage>
+
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="#101b1a"/><Setter Property="BorderBrush" Value="#1c2d2a"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="20,18"/><Setter Property="Margin" Value="0,0,0,16"/>
     </Style>
-    <Style x:Key="BtnVerde" TargetType="Button" BasedOn="{StaticResource Btn}"><Setter Property="Background" Value="#15803d"/></Style>
-    <Style x:Key="BtnAlbastru" TargetType="Button" BasedOn="{StaticResource Btn}"><Setter Property="Background" Value="#2563eb"/></Style>
-    <Style x:Key="BtnPortocaliu" TargetType="Button" BasedOn="{StaticResource Btn}"><Setter Property="Background" Value="#c2410c"/></Style>
-    <Style x:Key="BtnRosu" TargetType="Button" BasedOn="{StaticResource Btn}"><Setter Property="Background" Value="#dc2626"/></Style>
-    <Style x:Key="BtnGri" TargetType="Button" BasedOn="{StaticResource Btn}"><Setter Property="Background" Value="#475569"/></Style>
-    <Style TargetType="TabControl"><Setter Property="Background" Value="#131c2e"/><Setter Property="BorderBrush" Value="#24324d"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="12"/></Style>
-    <Style TargetType="TabItem">
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
-        <Border Name="Bd" Background="#1e293b" CornerRadius="8,8,0,0" Padding="18,9" Margin="0,0,4,0"><ContentPresenter Name="Cp" ContentSource="Header" TextElement.Foreground="#94a3b8" TextElement.FontWeight="SemiBold"/></Border>
-        <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="#2563eb"/><Setter TargetName="Cp" Property="TextElement.Foreground" Value="White"/></Trigger></ControlTemplate.Triggers>
+    <Style x:Key="H1" TargetType="TextBlock"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#f3f8f7"/><Setter Property="Margin" Value="0,0,0,4"/></Style>
+    <Style x:Key="Sectiune" TargetType="TextBlock"><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#5f7a75"/><Setter Property="Margin" Value="2,4,0,10"/></Style>
+    <Style x:Key="Muted" TargetType="TextBlock"><Setter Property="Foreground" Value="#8ba29e"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="19"/></Style>
+    <Style x:Key="Icon" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#0b1413"/><Setter Property="Foreground" Value="#e6eeec"/><Setter Property="BorderBrush" Value="#243633"/>
+      <Setter Property="CaretBrush" Value="#5eead4"/><Setter Property="Padding" Value="10,7"/><Setter Property="SelectionBrush" Value="#14b8a6"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+        <Border Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9">
+          <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Stretch"/>
+        </Border>
+        <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#14b8a6"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
-  </Window.Resources>
-  <Grid Margin="16">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <DockPanel Margin="0,0,0,10">
-      <Button Name="BProgram" DockPanel.Dock="Right" Content="Actualizeaz&#x103; programul" Style="{StaticResource BtnAlbastru}" VerticalAlignment="Center" Margin="0"/>
-      <StackPanel>
-        <TextBlock Text="Pretino.ro" Foreground="#2dd4bf" FontSize="28" FontWeight="Bold"/>
-        <TextBlock Text="Program de administrare - oferte din magazinele din Rom&#xE2;nia  |  versiunea $AppVersion" Foreground="#94a3b8"/>
-      </StackPanel>
-    </DockPanel>
-    <Border Name="StareBox" Grid.Row="1" Background="#131c2e" BorderBrush="#16a34a" BorderThickness="6,0,0,0" CornerRadius="4" Padding="12,10" Margin="0,0,0,8">
-      <TextBlock Name="Stare" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Text="Gata."/>
-    </Border>
-    <WrapPanel Grid.Row="2" Margin="0,0,0,10">
-      <TextBlock Text="Ce &#xEE;nseamn&#x103; culorile:  " Foreground="#94a3b8"/>
-      <TextBlock Text="VERDE" Foreground="#4ade80" FontWeight="Bold"/><TextBlock Text=" = cite&#x219;te / verific&#x103;, sigur  &#xB7;  " Foreground="#94a3b8"/>
-      <TextBlock Text="ALBASTRU" Foreground="#60a5fa" FontWeight="Bold"/><TextBlock Text=" = local, doar la tine pe PC  &#xB7;  " Foreground="#94a3b8"/>
-      <TextBlock Text="PORTOCALIU" Foreground="#fb923c" FontWeight="Bold"/><TextBlock Text=" = aten&#x21B;ie / opre&#x219;te  &#xB7;  " Foreground="#94a3b8"/>
-      <TextBlock Text="RO&#x218;U" Foreground="#f87171" FontWeight="Bold"/><TextBlock Text=" = public pe site sau &#x219;terge  &#xB7;  " Foreground="#94a3b8"/>
-      <TextBlock Text="GRI" Foreground="#cbd5e1" FontWeight="Bold"/><TextBlock Text=" = deschide o pagin&#x103;" Foreground="#94a3b8"/>
-    </WrapPanel>
-    <TabControl Grid.Row="3" Margin="0,0,0,10">
-      <TabItem Header="1. Site: de la oferte la publicare">
+    <Style TargetType="ListBox"><Setter Property="Background" Value="#0b1413"/><Setter Property="Foreground" Value="#dbe6e4"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="4"/></Style>
+    <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#dbe6e4"/><Setter Property="Cursor" Value="Hand"/></Style>
+
+    <Style x:Key="Btn" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="16,10"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="#22312f"/><Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
         <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <Button Name="BActualizare" Content="1. Actualizeaz&#x103; oferte" Style="{StaticResource BtnVerde}" Width="260"/>
-          <TextBlock Grid.Column="1" Text="Cite&#x219;te ofertele din magazine (Profitshare, evoMAG, PC Garage) &#x219;i le salveaz&#x103;. Nu schimb&#x103; site-ul public." Foreground="#cbd5e1" VerticalAlignment="Center" TextWrapping="Wrap" Margin="6,0,0,6"/>
-          <StackPanel Grid.Row="1" Orientation="Horizontal"><Button Name="BPreview" Content="2. Porne&#x219;te previzualizarea" Style="{StaticResource BtnAlbastru}" Width="190"/><Button Name="BOprestePreview" Content="Opre&#x219;te" Style="{StaticResource BtnGri}" Width="62"/></StackPanel>
-          <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,6"><CheckBox Name="Demo" Content="Date DEMO" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,0"/><TextBlock Text="Vezi site-ul doar la tine, pe http://localhost:3100. Nu e public." Foreground="#cbd5e1" VerticalAlignment="Center"/></StackPanel>
-          <Button Grid.Row="2" Name="BTeste" Content="3. Ruleaz&#x103; testele" Style="{StaticResource BtnAlbastru}" Width="260"/>
-          <TextBlock Grid.Row="2" Grid.Column="1" Text="Verific&#x103; dac&#x103; totul e &#xEE;n regul&#x103; &#xEE;nainte de publicare." Foreground="#cbd5e1" VerticalAlignment="Center" Margin="6,0,0,6"/>
-          <Button Grid.Row="3" Name="BLive" Content="4. PUBLIC&#x102; LIVE" Style="{StaticResource BtnRosu}" Width="260" FontSize="15"/>
-          <TextBlock Grid.Row="3" Grid.Column="1" Text="ATEN&#x21A;IE: actualizeaz&#x103; &#xEE;nt&#xE2;i pre&#x21B;urile din magazine, pune pe pretino.ro versiunea de pe main (se vede imediat), apoi trimite paginile noi la Bing &#x219;i face backup pe Google Drive." Foreground="#fca5a5" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Margin="6,0,0,6"/>
-          <Button Grid.Row="4" Name="BPartajare" Content="5. Imagini pentru partajare" Style="{StaticResource BtnAlbastru}" Width="260"/>
-          <TextBlock Grid.Row="4" Grid.Column="1" Text="Face poze cu ofertele zilei (Telegram, TikTok, Instagram) + textele de postare, &#xEE;n rapoarte\partajare. Nu posteaz&#x103; nimic." Foreground="#cbd5e1" VerticalAlignment="Center" TextWrapping="Wrap" Margin="6,0,0,6"/>
-          <StackPanel Grid.Row="5" Grid.ColumnSpan="2" Margin="0,8,0,0">
-            <TextBlock Text="Magazine: actualizeaz&#x103; unul singur (verde) sau opre&#x219;te-l / porne&#x219;te-l temporar (se vede pe site dup&#x103; PUBLIC&#x102; LIVE):" Foreground="#94a3b8" Margin="0,0,0,6"/>
-            <WrapPanel Name="PanouMagazine"/>
-          </StackPanel>
+          <Border Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10"/>
+          <Border Name="Hv" Background="White" Opacity="0" CornerRadius="10"/>
+          <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Grid>
-      </TabItem>
-      <TabItem Header="2. Campanii PC Garage">
-        <StackPanel>
-          <TextBlock Text="Doar citire &#x219;i consultare - nu public&#x103; nimic pe site." Foreground="#94a3b8" Margin="0,0,0,8"/>
-          <WrapPanel Margin="0,0,0,6">
-            <TextBlock Text="Magazin:" VerticalAlignment="Center" Margin="0,0,6,6"/>
-            <ComboBox Name="CMagazin" Width="100" SelectedIndex="0" Margin="0,0,10,6"><ComboBoxItem Content="toate"/><ComboBoxItem Content="pcgarage"/></ComboBox>
-            <Button Name="CCauta" Content="Caut&#x103; campanii" Style="{StaticResource BtnVerde}"/>
-            <Button Name="CActualizeaza" Content="Actualizeaz&#x103; campanii &#x219;i oferte" Style="{StaticResource BtnVerde}"/>
-            <Button Name="COpreste" Content="Opre&#x219;te" Style="{StaticResource BtnPortocaliu}"/>
-            <Button Name="CReia" Content="Reia verificarea &#xEE;ntrerupt&#x103;" Style="{StaticResource BtnAlbastru}"/>
-            <Button Name="CRaport" Content="Raport" Style="{StaticResource BtnGri}"/>
-            <Button Name="CVerifica" Content="Deschide Chrome pentru verificare" Style="{StaticResource BtnPortocaliu}"/>
-          </WrapPanel>
-          <TextBlock Name="CProgres" Foreground="#cbd5e1" TextWrapping="Wrap" Margin="0,0,0,8" Text="Campanii: nicio verificare &#xEE;n aceast&#x103; sesiune."/>
-          <Grid Margin="0,0,0,8">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <DockPanel Margin="0,0,6,0"><TextBlock DockPanel.Dock="Top" Text="Surse configurate (adrese)" Foreground="#94a3b8" Margin="0,0,0,3"/><ListBox Name="CSurse" Height="105"/></DockPanel>
-            <DockPanel Grid.Column="1"><TextBlock DockPanel.Dock="Top" Text="Campanii g&#x103;site" Foreground="#94a3b8" Margin="0,0,0,3"/><ListBox Name="CCampanii" Height="105"/></DockPanel>
-          </Grid>
-          <WrapPanel Margin="0,0,0,6">
-            <TextBox Name="CUrl" Width="340" Margin="0,0,6,6" ToolTip="Adres&#x103; pe domeniul PC Garage"/>
-            <TextBox Name="CTitlu" Width="130" Margin="0,0,6,6" ToolTip="Titlu (op&#x21B;ional)"/>
-            <Button Name="CAdauga" Content="Adaug&#x103; surs&#x103;" Style="{StaticResource BtnVerde}" Padding="10,5"/>
-            <Button Name="CManual" Content="Adaug&#x103; campanie manual" Style="{StaticResource BtnVerde}" Padding="10,5"/>
-            <Button Name="CComuta" Content="Activeaz&#x103; / Dezactiveaz&#x103; sursa" Style="{StaticResource BtnGri}" Padding="10,5"/>
-            <Button Name="CSterge" Content="&#x218;terge sursa" Style="{StaticResource BtnRosu}" Padding="10,5"/>
-            <Button Name="CDeschide" Content="Deschide pagina oficial&#x103;" Style="{StaticResource BtnGri}" Padding="10,5"/>
-          </WrapPanel>
-          <TextBox Name="CDetalii" Height="80" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
-        </StackPanel>
-      </TabItem>
-      <TabItem Header="3. SEO: Google &#x219;i Bing">
-        <StackPanel>
-          <TextBlock Text="Verific&#x103;ri &#x219;i trimitere c&#x103;tre Google &#x219;i Bing. Nu modific&#x103; site-ul &#x219;i nu public&#x103; nimic. Ruleaz&#x103; pe site-ul LIVE, deci folose&#x219;te-le dup&#x103; PUBLIC&#x102; LIVE." Foreground="#94a3b8" TextWrapping="Wrap" Margin="0,0,0,10"/>
-          <WrapPanel Margin="0,0,0,10">
-            <Button Name="STot" Content="F&#x103; tot (verific&#x103; + Bing + vitez&#x103;)" Style="{StaticResource BtnVerde}" FontSize="14"/>
-            <Button Name="SVerifica" Content="Verific&#x103; site-ul live" Style="{StaticResource BtnVerde}"/>
-            <Button Name="STrimite" Content="Trimite paginile noi la Bing" Style="{StaticResource BtnVerde}"/>
-            <Button Name="SViteza" Content="M&#x103;soar&#x103; viteza (mobil)" Style="{StaticResource BtnVerde}"/>
-            <Button Name="SOpreste" Content="Opre&#x219;te" Style="{StaticResource BtnPortocaliu}" IsEnabled="False"/>
-          </WrapPanel>
-          <TextBlock Text="Google nu permite trimitere automat&#x103; f&#x103;r&#x103; cont conectat. Aceste butoane deschid direct paginile potrivite:" Foreground="#94a3b8" TextWrapping="Wrap" Margin="0,0,0,6"/>
-          <WrapPanel Margin="0,0,0,8">
-            <Button Name="SGSitemap" Content="Google: Sitemaps" Style="{StaticResource BtnGri}"/>
-            <Button Name="SGInspect" Content="Google: Inspectare adres&#x103;" Style="{StaticResource BtnGri}"/>
-            <Button Name="SGPerf" Content="Google: Performan&#x21B;&#x103;" Style="{StaticResource BtnGri}"/>
-            <Button Name="SRich" Content="Test rezultate &#xEE;mbog&#x103;&#x21B;ite" Style="{StaticResource BtnGri}"/>
-            <Button Name="SBing" Content="Bing Webmaster" Style="{StaticResource BtnGri}"/>
-            <Button Name="SPageSpeed" Content="PageSpeed (site)" Style="{StaticResource BtnGri}"/>
-          </WrapPanel>
-          <TextBlock Text="Sitemap: https://pretino.ro/sitemap.xml  |  Raportul apare &#xEE;n jurnalul de jos." Foreground="#94a3b8"/>
-        </StackPanel>
-      </TabItem>
-    </TabControl>
-    <DockPanel Grid.Row="4">
-      <TextBlock DockPanel.Dock="Top" Text="Jurnal (ce face programul acum)" Foreground="#94a3b8" Margin="0,0,0,3"/>
-      <TextBox Name="Jurnal" IsReadOnly="True" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
-    </DockPanel>
-  </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hv" Property="Opacity" Value="0.09"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hv" Property="Opacity" Value="0.18"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.38"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="BtnVerde" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#14b8a6" Offset="0"/><GradientStop Color="#0d7a70" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="BtnAlbastru" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#3b82f6" Offset="0"/><GradientStop Color="#2453c9" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="BtnPortocaliu" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#fb923c" Offset="0"/><GradientStop Color="#df5a0c" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="BtnRosu" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#fb7185" Offset="0"/><GradientStop Color="#d61f3c" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="BtnGri" TargetType="Button" BasedOn="{StaticResource Btn}">
+      <Setter Property="Background" Value="#16231f"/><Setter Property="BorderBrush" Value="#29403b"/><Setter Property="Foreground" Value="#d4e2df"/>
+    </Style>
+    <Style x:Key="BtnFereastra" TargetType="Button">
+      <Setter Property="Width" Value="48"/><Setter Property="Height" Value="40"/><Setter Property="Foreground" Value="#9fb3af"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="10"/><Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1c2c29"/><Setter Property="Foreground" Value="White"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="BtnInchide" TargetType="Button" BasedOn="{StaticResource BtnFereastra}">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#e11d48"/><Setter Property="Foreground" Value="White"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Nav" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#93a8a4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,0,4"/><Setter Property="GroupName" Value="nav"/><Setter Property="FontSize" Value="14"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" CornerRadius="10" Padding="12,11"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#13211f"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#12302b"/><Setter TargetName="Bd" Property="BorderBrush" Value="#2dd4bf"/><Setter Property="Foreground" Value="White"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Badge" TargetType="Border"><Setter Property="Width" Value="38"/><Setter Property="Height" Value="38"/><Setter Property="CornerRadius" Value="11"/><Setter Property="Margin" Value="0,0,14,0"/><Setter Property="VerticalAlignment" Value="Top"/></Style>
+  </Window.Resources>
+
+  <Border Name="Radacina" BorderBrush="#1c2d2a" BorderThickness="1">
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+      <!-- ===== Bara laterala ===== -->
+      <Border Background="#0d1716" BorderBrush="#182725" BorderThickness="0,0,1,0">
+        <DockPanel Margin="16,14,16,16">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,28">
+            <Image Source="{StaticResource LogoImg}" Width="40" Height="40"/>
+            <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
+              <TextBlock FontSize="21" FontWeight="Bold"><Run Text="Pretino" Foreground="#f3f8f7"/><Run Text=".ro" Foreground="#2dd4bf"/></TextBlock>
+              <TextBlock Text="Panou de administrare" Foreground="#5f7a75" FontSize="11"/>
+            </StackPanel>
+          </StackPanel>
+
+          <StackPanel DockPanel.Dock="Bottom">
+            <Border Background="#101d1b" BorderBrush="#1c2d2a" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,10">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                  <Border DockPanel.Dock="Right" Background="#12302b" CornerRadius="6" Padding="8,2"><TextBlock Name="VersiuneTxt" Text="v$AppVersion" Foreground="#5eead4" FontWeight="SemiBold" FontSize="12"/></Border>
+                  <TextBlock Text="Programul" Foreground="#8ba29e" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Button Name="BProgram" Style="{StaticResource BtnVerde}" Margin="0" HorizontalAlignment="Stretch" ToolTip="Aduce ultima versiune a programului de pe GitHub">
+                  <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE895;" Margin="0,0,8,0"/><TextBlock Text="Actualizeaz&#x103; programul"/></StackPanel>
+                </Button>
+              </StackPanel>
+            </Border>
+            <Button Name="BSite" Style="{StaticResource BtnGri}" Margin="0,0,0,6" HorizontalAlignment="Stretch" ToolTip="Deschide pretino.ro">
+              <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE774;" Margin="0,0,8,0"/><TextBlock Text="Deschide pretino.ro"/></StackPanel>
+            </Button>
+            <Button Name="BScurtatura" Style="{StaticResource BtnGri}" Margin="0" HorizontalAlignment="Stretch" ToolTip="Pune pe Desktop o scurt&#x103;tur&#x103; Pretino care porne&#x219;te programul direct, f&#x103;r&#x103; nicio fereastr&#x103; neagr&#x103;">
+              <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE71B;" Margin="0,0,8,0"/><TextBlock Text="Scurt&#x103;tur&#x103; pe Desktop"/></StackPanel>
+            </Button>
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Text="MENIU" Style="{StaticResource Sectiune}" Margin="6,0,0,8"/>
+            <RadioButton Name="NavAcasa" Style="{StaticResource Nav}" IsChecked="True" Tag="Acas&#x103;|Fluxul zilnic: actualizezi ofertele, verifici local, publici pe site.">
+              <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="16" Width="30"/><TextBlock Text="Acas&#x103;"/></StackPanel>
+            </RadioButton>
+            <RadioButton Name="NavMagazine" Style="{StaticResource Nav}" Tag="Magazine|Actualizeaz&#x103; un singur magazin sau opre&#x219;te-l temporar de pe site.">
+              <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE719;" FontSize="16" Width="30"/><TextBlock Text="Magazine"/></StackPanel>
+            </RadioButton>
+            <RadioButton Name="NavCampanii" Style="{StaticResource Nav}" Tag="Campanii PC Garage|Cite&#x219;te ofertele cu discount de la PC Garage. Nu public&#x103; nimic pe site.">
+              <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE789;" FontSize="16" Width="30"/><TextBlock Text="Campanii PC Garage"/></StackPanel>
+            </RadioButton>
+            <RadioButton Name="NavSeo" Style="{StaticResource Nav}" Tag="SEO: Google &#x219;i Bing|Verific&#x103;ri &#x219;i trimitere c&#x103;tre motoarele de c&#x103;utare. Folose&#x219;te-le dup&#x103; PUBLIC&#x102; LIVE.">
+              <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="16" Width="30"/><TextBlock Text="SEO: Google &#x219;i Bing"/></StackPanel>
+            </RadioButton>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- ===== Zona principala ===== -->
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions><RowDefinition Height="76"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+        <DockPanel Margin="28,12,10,0">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+            <Button Name="BMin" Style="{StaticResource BtnFereastra}" Content="&#xE921;" ToolTip="Minimizeaz&#x103;"/>
+            <Button Name="BMax" Style="{StaticResource BtnFereastra}" Content="&#xE922;" ToolTip="M&#x103;re&#x219;te"/>
+            <Button Name="BClose" Style="{StaticResource BtnInchide}" Content="&#xE8BB;" ToolTip="&#xCE;nchide"/>
+          </StackPanel>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,0,4">
+            <TextBlock Name="TitluPagina" Text="Acas&#x103;" FontSize="24" FontWeight="Bold" Foreground="#f3f8f7"/>
+            <TextBlock Name="SubtitluPagina" Text="Fluxul zilnic: actualizezi ofertele, verifici local, publici pe site." Foreground="#7d948f" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+        <ProgressBar Name="Progres" Grid.Row="0" VerticalAlignment="Bottom" Height="2" IsIndeterminate="True" Visibility="Hidden" Foreground="#2dd4bf" Background="Transparent" BorderThickness="0"/>
+
+        <!-- Starea curenta (comuna tuturor paginilor) -->
+        <Grid Grid.Row="1">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Border Name="StareBox" Margin="28,14,28,6" Background="#101b1a" BorderBrush="#16a34a" BorderThickness="1" CornerRadius="12" Padding="16,12">
+            <DockPanel>
+              <Ellipse Name="StareDot" Width="10" Height="10" Fill="#16a34a" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <TextBlock Name="Stare" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Text="Gata de lucru." VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+
+          <!-- Pagina ACASA -->
+          <ScrollViewer Name="PgAcasa" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="28,10,28,0">
+            <StackPanel>
+              <UniformGrid Columns="3" Margin="0,0,0,6">
+                <Border Style="{StaticResource Card}" Margin="0,0,8,14">
+                  <DockPanel>
+                    <Border Style="{StaticResource Badge}" Background="#12302b"><TextBlock Style="{StaticResource Icon}" Text="&#xE8EC;" FontSize="17" Foreground="#5eead4" HorizontalAlignment="Center"/></Border>
+                    <StackPanel><TextBlock Name="StatOferte" Text="-" FontSize="26" FontWeight="Bold" Foreground="#f3f8f7"/><TextBlock Text="oferte &#xEE;n catalog" Style="{StaticResource Muted}"/></StackPanel>
+                  </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="8,0,8,14">
+                  <DockPanel>
+                    <Border Style="{StaticResource Badge}" Background="#2b2310"><TextBlock Style="{StaticResource Icon}" Text="&#xE719;" FontSize="17" Foreground="#fbbf24" HorizontalAlignment="Center"/></Border>
+                    <StackPanel><TextBlock Name="StatMagazine" Text="-" FontSize="26" FontWeight="Bold" Foreground="#f3f8f7"/><TextBlock Text="magazine active" Style="{StaticResource Muted}"/></StackPanel>
+                  </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="8,0,0,14">
+                  <DockPanel>
+                    <Border Style="{StaticResource Badge}" Background="#1a2140"><TextBlock Style="{StaticResource Icon}" Text="&#xE787;" FontSize="17" Foreground="#93b4ff" HorizontalAlignment="Center"/></Border>
+                    <StackPanel><TextBlock Name="StatData" Text="-" FontSize="20" FontWeight="Bold" Foreground="#f3f8f7" Margin="0,4,0,2"/><TextBlock Name="StatDataSub" Text="ultima actualizare a ofertelor" Style="{StaticResource Muted}"/></StackPanel>
+                  </DockPanel>
+                </Border>
+              </UniformGrid>
+
+              <TextBlock Text="PA&#x218;II ZILNICI" Style="{StaticResource Sectiune}"/>
+              <UniformGrid Columns="3">
+                <Border Style="{StaticResource Card}" Margin="0,0,8,16">
+                  <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Top">
+                      <DockPanel Margin="0,0,0,10"><Border Style="{StaticResource Badge}" Background="#12302b"><TextBlock Text="1" FontSize="17" FontWeight="Bold" Foreground="#5eead4" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="Actualizeaz&#x103; ofertele" Style="{StaticResource H1}" VerticalAlignment="Center"/></DockPanel>
+                      <TextBlock Style="{StaticResource Muted}" Text="Cite&#x219;te ofertele noi din magazinele partenere &#x219;i le salveaz&#x103; la tine. PC Garage se actualizeaz&#x103; separat, din Campanii PC Garage." Margin="0,0,0,14"/>
+                    </StackPanel>
+                    <Button Name="BActualizare" DockPanel.Dock="Bottom" Style="{StaticResource BtnVerde}" Margin="0" HorizontalAlignment="Stretch" Padding="16,12">
+                      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Margin="0,0,8,0"/><TextBlock Text="Actualizeaz&#x103; oferte"/></StackPanel>
+                    </Button>
+                  </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="8,0,8,16">
+                  <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Top">
+                      <DockPanel Margin="0,0,0,10"><Border Style="{StaticResource Badge}" Background="#1a2140"><TextBlock Text="2" FontSize="17" FontWeight="Bold" Foreground="#93b4ff" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="Verific&#x103; local" Style="{StaticResource H1}" VerticalAlignment="Center"/></DockPanel>
+                      <TextBlock Style="{StaticResource Muted}" Text="Vezi site-ul doar la tine, pe localhost:3100. Nu e public." Margin="0,0,0,10"/>
+                      <CheckBox Name="Demo" Content="Folose&#x219;te date DEMO" IsChecked="True" Margin="0,0,0,14"/>
+                    </StackPanel>
+                    <Grid DockPanel.Dock="Bottom">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                      <Button Name="BPreview" Style="{StaticResource BtnAlbastru}" Margin="0,0,8,0" Padding="16,12">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE890;" Margin="0,0,8,0"/><TextBlock Text="Previzualizare"/></StackPanel>
+                      </Button>
+                      <Button Name="BOprestePreview" Grid.Column="1" Style="{StaticResource BtnGri}" Margin="0" Padding="14,12" ToolTip="Opre&#x219;te previzualizarea">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;"/>
+                      </Button>
+                    </Grid>
+                  </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="8,0,0,16" BorderBrush="#4a1f28">
+                  <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Top">
+                      <DockPanel Margin="0,0,0,10"><Border Style="{StaticResource Badge}" Background="#3a1520"><TextBlock Text="3" FontSize="17" FontWeight="Bold" Foreground="#fb7185" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock Text="Public&#x103; pe pretino.ro" Style="{StaticResource H1}" VerticalAlignment="Center"/></DockPanel>
+                      <TextBlock Style="{StaticResource Muted}" Text="Actualizeaz&#x103; pre&#x21B;urile, pune pe site versiunea de pe main (se vede imediat), trimite paginile noi la Bing &#x219;i face backup pe Google Drive." Margin="0,0,0,14"/>
+                    </StackPanel>
+                    <Button Name="BLive" DockPanel.Dock="Bottom" Style="{StaticResource BtnRosu}" Margin="0" HorizontalAlignment="Stretch" Padding="16,12" FontSize="14">
+                      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE898;" Margin="0,0,8,0"/><TextBlock Text="PUBLIC&#x102; LIVE"/></StackPanel>
+                    </Button>
+                  </DockPanel>
+                </Border>
+              </UniformGrid>
+
+              <TextBlock Text="UNELTE" Style="{StaticResource Sectiune}"/>
+              <UniformGrid Columns="2">
+                <Border Style="{StaticResource Card}" Margin="0,0,8,16">
+                  <DockPanel>
+                    <Button Name="BTeste" DockPanel.Dock="Right" Style="{StaticResource BtnGri}" Margin="12,0,0,0" VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" Margin="0,0,8,0"/><TextBlock Text="Ruleaz&#x103; testele"/></StackPanel>
+                    </Button>
+                    <StackPanel><TextBlock Text="Teste" Style="{StaticResource H1}"/><TextBlock Style="{StaticResource Muted}" Text="Verific&#x103; dac&#x103; totul e &#xEE;n regul&#x103; &#xEE;nainte de publicare."/></StackPanel>
+                  </DockPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="8,0,0,16">
+                  <DockPanel>
+                    <Button Name="BPartajare" DockPanel.Dock="Right" Style="{StaticResource BtnGri}" Margin="12,0,0,0" VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE91B;" Margin="0,0,8,0"/><TextBlock Text="Creeaz&#x103; imagini"/></StackPanel>
+                    </Button>
+                    <StackPanel><TextBlock Text="Imagini pentru partajare" Style="{StaticResource H1}"/><TextBlock Style="{StaticResource Muted}" Text="Poze cu ofertele zilei + texte de postare (Telegram, TikTok, Instagram), &#xEE;n rapoarte\partajare. Nu posteaz&#x103; nimic."/></StackPanel>
+                  </DockPanel>
+                </Border>
+              </UniformGrid>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Pagina MAGAZINE -->
+          <ScrollViewer Name="PgMagazine" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="28,10,28,0" Visibility="Collapsed">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Muted}" Margin="2,0,0,14" Text="Butonul verde actualizeaz&#x103; doar magazinul respectiv. Opre&#x219;te / Porne&#x219;te se vede pe site dup&#x103; urm&#x103;toarea PUBLIC&#x102; LIVE."/>
+              <WrapPanel Name="PanouMagazine"/>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Pagina CAMPANII -->
+          <ScrollViewer Name="PgCampanii" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="28,10,28,0" Visibility="Collapsed">
+            <StackPanel>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Actualizare" Style="{StaticResource H1}" Margin="0,0,0,12"/>
+                  <WrapPanel>
+                    <ComboBox Name="CMagazin" Width="110" SelectedIndex="0" Margin="0,0,10,8" VerticalAlignment="Center" Padding="8,8"><ComboBoxItem Content="toate"/><ComboBoxItem Content="pcgarage"/></ComboBox>
+                    <Button Name="CActualizeaza" Style="{StaticResource BtnVerde}">
+                      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Margin="0,0,8,0"/><TextBlock Text="Actualizeaz&#x103; campanii &#x219;i oferte"/></StackPanel>
+                    </Button>
+                    <Button Name="CCauta" Content="Doar caut&#x103; campanii" Style="{StaticResource BtnGri}"/>
+                    <Button Name="CReia" Content="Reia verificarea &#xEE;ntrerupt&#x103;" Style="{StaticResource BtnGri}"/>
+                    <Button Name="COpreste" Content="Opre&#x219;te" Style="{StaticResource BtnPortocaliu}"/>
+                  </WrapPanel>
+                  <TextBlock Name="CProgres" Style="{StaticResource Muted}" Margin="0,6,0,10" Text="Campanii: nicio verificare &#xEE;n aceast&#x103; sesiune."/>
+                  <WrapPanel>
+                    <Button Name="CVerifica" Style="{StaticResource BtnGri}" ToolTip="Dac&#x103; PC Garage cere verificare anti-bot">
+                      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE83D;" Margin="0,0,8,0"/><TextBlock Text="Deschide Chrome pentru verificare"/></StackPanel>
+                    </Button>
+                    <Button Name="CRaport" Style="{StaticResource BtnGri}">
+                      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;" Margin="0,0,8,0"/><TextBlock Text="Ultimul raport"/></StackPanel>
+                    </Button>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}" Margin="0,0,8,16">
+                  <DockPanel><TextBlock DockPanel.Dock="Top" Text="Surse configurate" Style="{StaticResource H1}" Margin="0,0,0,10"/><Border CornerRadius="9" Background="#0b1413" BorderBrush="#243633" BorderThickness="1" Padding="2"><ListBox Name="CSurse" Height="140"/></Border></DockPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="8,0,0,16">
+                  <DockPanel><TextBlock DockPanel.Dock="Top" Text="Campanii g&#x103;site" Style="{StaticResource H1}" Margin="0,0,0,10"/><Border CornerRadius="9" Background="#0b1413" BorderBrush="#243633" BorderThickness="1" Padding="2"><ListBox Name="CCampanii" Height="140"/></Border></DockPanel>
+                </Border>
+              </Grid>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Surs&#x103; sau campanie nou&#x103;" Style="{StaticResource H1}" Margin="0,0,0,10"/>
+                  <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="200"/></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,10,0"><TextBlock Text="Adres&#x103; pe pcgarage.ro" Style="{StaticResource Muted}" Margin="0,0,0,4"/><TextBox Name="CUrl"/></StackPanel>
+                    <StackPanel Grid.Column="1"><TextBlock Text="Titlu (op&#x21B;ional)" Style="{StaticResource Muted}" Margin="0,0,0,4"/><TextBox Name="CTitlu"/></StackPanel>
+                  </Grid>
+                  <WrapPanel>
+                    <Button Name="CAdauga" Content="Adaug&#x103; surs&#x103;" Style="{StaticResource BtnVerde}"/>
+                    <Button Name="CManual" Content="Adaug&#x103; campanie manual" Style="{StaticResource BtnVerde}"/>
+                    <Button Name="CComuta" Content="Activeaz&#x103; / Dezactiveaz&#x103; sursa" Style="{StaticResource BtnGri}"/>
+                    <Button Name="CDeschide" Content="Deschide pagina oficial&#x103;" Style="{StaticResource BtnGri}"/>
+                    <Button Name="CSterge" Content="&#x218;terge sursa" Style="{StaticResource BtnRosu}"/>
+                  </WrapPanel>
+                  <TextBlock Text="Detalii campanie selectat&#x103;" Style="{StaticResource Muted}" Margin="0,6,0,4"/>
+                  <TextBox Name="CDetalii" Height="96" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Pagina SEO -->
+          <ScrollViewer Name="PgSeo" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="28,10,28,0" Visibility="Collapsed">
+            <StackPanel>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Verific&#x103; &#x219;i trimite (pe site-ul LIVE)" Style="{StaticResource H1}"/>
+                  <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,14" Text="Nu modific&#x103; site-ul &#x219;i nu public&#x103; nimic. Raportul apare &#xEE;n jurnalul de jos."/>
+                  <WrapPanel>
+                    <Button Name="STot" Style="{StaticResource BtnVerde}" Padding="18,12">
+                      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Margin="0,0,8,0"/><TextBlock Text="F&#x103; tot (verific&#x103; + Bing + vitez&#x103;)"/></StackPanel>
+                    </Button>
+                    <Button Name="SVerifica" Content="Verific&#x103; site-ul live" Style="{StaticResource BtnGri}" Padding="16,12"/>
+                    <Button Name="STrimite" Content="Trimite paginile noi la Bing" Style="{StaticResource BtnGri}" Padding="16,12"/>
+                    <Button Name="SViteza" Content="M&#x103;soar&#x103; viteza (mobil)" Style="{StaticResource BtnGri}" Padding="16,12"/>
+                    <Button Name="SOpreste" Content="Opre&#x219;te" Style="{StaticResource BtnPortocaliu}" Padding="16,12" IsEnabled="False"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Pagini utile" Style="{StaticResource H1}"/>
+                  <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,14" Text="Google nu permite trimitere automat&#x103; f&#x103;r&#x103; cont conectat; butoanele deschid direct paginile potrivite. Sitemap: https://pretino.ro/sitemap.xml"/>
+                  <WrapPanel>
+                    <Button Name="SGSitemap" Content="Google: Sitemaps" Style="{StaticResource BtnGri}"/>
+                    <Button Name="SGInspect" Content="Google: Inspectare adres&#x103;" Style="{StaticResource BtnGri}"/>
+                    <Button Name="SGPerf" Content="Google: Performan&#x21B;&#x103;" Style="{StaticResource BtnGri}"/>
+                    <Button Name="SRich" Content="Test rezultate &#xEE;mbog&#x103;&#x21B;ite" Style="{StaticResource BtnGri}"/>
+                    <Button Name="SBing" Content="Bing Webmaster" Style="{StaticResource BtnGri}"/>
+                    <Button Name="SPageSpeed" Content="PageSpeed (site)" Style="{StaticResource BtnGri}"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- ===== Jurnal ===== -->
+        <Border Grid.Row="2" Margin="28,0,28,20" Background="#0b1413" BorderBrush="#1c2d2a" BorderThickness="1" CornerRadius="12" Padding="14,10">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top">
+              <Button Name="BJurnal" DockPanel.Dock="Right" Content="Ascunde" Style="{StaticResource BtnGri}" Padding="12,4" Margin="0" FontSize="12"/>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" Foreground="#5eead4" Margin="0,0,8,0"/><TextBlock Text="Jurnal - ce face programul acum" Foreground="#8ba29e" FontWeight="SemiBold"/></StackPanel>
+            </DockPanel>
+            <TextBox Name="Jurnal" Height="150" Margin="0,10,0,0" IsReadOnly="True" FontFamily="Consolas" FontSize="12" Foreground="#b9cbc7" Background="#081010" BorderThickness="0" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </Border>
 </Window>
 "@
 try {
@@ -144,12 +425,96 @@ try {
 } catch {
   # Plasa de siguranta: daca interfata nu se poate incarca, descarca ultima versiune a proiectului ca sa se poata repara
   $eroare = "$_"
+  try { ("{0}  {1}" -f (Get-Date), $eroare) | Out-File (Join-Path $LogDir 'eroare-program.txt') -Append -Encoding UTF8 } catch {}
   try { Push-Location $Root; git pull --rebase --autostash -q 2>$null; Pop-Location } catch { Pop-Location }
   [void][System.Windows.MessageBox]::Show("Interfata programului nu s-a putut incarca.`n`nAm descarcat ultima versiune a proiectului. Inchide si porneste programul din nou.`nDaca apare din nou, trimite captura acestui mesaj:`n`n$eroare", 'Pretino - eroare interfata', 'OK', 'Error')
   exit 1
 }
 
-$c = @{}; foreach ($n in 'Stare','StareBox','PanouMagazine','Demo','BPreview','BOprestePreview','BActualizare','BTeste','BPartajare','BLive','BProgram','Jurnal','CMagazin','CCauta','CActualizeaza','COpreste','CReia','CRaport','CVerifica','CProgres','CSurse','CCampanii','CUrl','CTitlu','CAdauga','CManual','CComuta','CSterge','CDeschide','CDetalii','STot','SVerifica','STrimite','SViteza','SOpreste','SGSitemap','SGInspect','SGPerf','SRich','SBing','SPageSpeed') { $c[$n] = $win.FindName($n) }
+$c = @{}
+foreach ($n in 'Stare','StareBox','StareDot','Progres','PanouMagazine','Demo','BPreview','BOprestePreview','BActualizare','BTeste','BPartajare','BLive','BProgram','BSite','BScurtatura','Jurnal','BJurnal','Radacina','BMin','BMax','BClose','TitluPagina','SubtitluPagina','NavAcasa','NavMagazine','NavCampanii','NavSeo','PgAcasa','PgMagazine','PgCampanii','PgSeo','StatOferte','StatMagazine','StatData','StatDataSub','CMagazin','CCauta','CActualizeaza','COpreste','CReia','CRaport','CVerifica','CProgres','CSurse','CCampanii','CUrl','CTitlu','CAdauga','CManual','CComuta','CSterge','CDeschide','CDetalii','STot','SVerifica','STrimite','SViteza','SOpreste','SGSitemap','SGInspect','SGPerf','SRich','SBing','SPageSpeed') { $c[$n] = $win.FindName($n) }
+$Pensula = New-Object System.Windows.Media.BrushConverter
+function Brush($hex) { return $Pensula.ConvertFromString($hex) }
+function Read-Json($f) { if (Test-Path $f) { try { return (Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null } } return $null }
+
+# ---------- Fereastra: iconita, butoane minimizare / marire / inchidere ----------
+function New-IconBitmap($marime) {
+  $dv = New-Object System.Windows.Media.DrawingVisual
+  $dc = $dv.RenderOpen(); $dc.DrawImage($win.FindResource('IconImg'), (New-Object System.Windows.Rect 0, 0, $marime, $marime)); $dc.Close()
+  $bmp = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $marime, $marime, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32)
+  $bmp.Render($dv)
+  return $bmp
+}
+try { $win.Icon = (New-IconBitmap 64) } catch {}
+$c.BMin.Add_Click({ $win.WindowState = 'Minimized' })
+$c.BMax.Add_Click({ if ($win.WindowState -eq 'Maximized') { $win.WindowState = 'Normal' } else { $win.WindowState = 'Maximized' } })
+$c.BClose.Add_Click({ $win.Close() })
+$win.Add_StateChanged({
+  if ($win.WindowState -eq 'Maximized') { $c.Radacina.Margin = [System.Windows.Thickness]::new(7); $c.Radacina.BorderThickness = [System.Windows.Thickness]::new(0); $c.BMax.Content = [string][char]0xE923 }
+  else { $c.Radacina.Margin = [System.Windows.Thickness]::new(0); $c.Radacina.BorderThickness = [System.Windows.Thickness]::new(1); $c.BMax.Content = [string][char]0xE922 }
+})
+
+# ---------- Navigare intre pagini (titlul si descrierea vin din Tag-ul butonului din meniu) ----------
+function Show-Pagina($nav) {
+  foreach ($p in 'PgAcasa','PgMagazine','PgCampanii','PgSeo') { $c[$p].Visibility = 'Collapsed' }
+  $c['Pg' + $nav.Name.Substring(3)].Visibility = 'Visible'
+  $t = "$($nav.Tag)".Split('|')
+  $c.TitluPagina.Text = $t[0]; $c.SubtitluPagina.Text = $t[1]
+}
+foreach ($n in 'NavAcasa','NavMagazine','NavCampanii','NavSeo') { $c[$n].Add_Checked({ param($s, $e) Show-Pagina $s }) }
+$c.BJurnal.Add_Click({
+  if ($c.Jurnal.Visibility -eq 'Visible') { $c.Jurnal.Visibility = 'Collapsed'; $c.BJurnal.Content = 'Arata' }
+  else { $c.Jurnal.Visibility = 'Visible'; $c.BJurnal.Content = 'Ascunde' }
+})
+$c.BSite.Add_Click({ Start-Process 'https://pretino.ro' })
+
+# Scurtatura pe Desktop: porneste programul direct prin wscript (fara nicio fereastra CMD), cu iconita Pretino
+$c.BScurtatura.Add_Click({
+  try {
+    $dirLocal = Join-Path $Root '.pretino-local'; New-Item -ItemType Directory -Force -Path $dirLocal | Out-Null
+    $ico = Join-Path $dirLocal 'pretino.ico'
+    $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder
+    $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create((New-IconBitmap 256)))
+    $ms = New-Object System.IO.MemoryStream; $enc.Save($ms); $png = $ms.ToArray(); $ms.Dispose()
+    $fs = [System.IO.File]::Create($ico); $bw = New-Object System.IO.BinaryWriter $fs
+    $bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]1)
+    $bw.Write([byte]0); $bw.Write([byte]0); $bw.Write([byte]0); $bw.Write([byte]0)
+    $bw.Write([uint16]1); $bw.Write([uint16]32); $bw.Write([uint32]$png.Length); $bw.Write([uint32]22); $bw.Write($png)
+    $bw.Close()
+    $sh = New-Object -ComObject WScript.Shell
+    $lnk = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Pretino.lnk'))
+    $lnk.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
+    $lnk.Arguments = "//nologo `"$(Join-Path $PSScriptRoot 'Porneste-ascuns.vbs')`""
+    $lnk.WorkingDirectory = $Root
+    $lnk.IconLocation = "$ico,0"
+    $lnk.Description = 'Pretino - panou de administrare'
+    $lnk.Save()
+    $c.Stare.Text = 'Scurtatura Pretino a fost pusa pe Desktop (porneste programul fara nicio fereastra CMD).'
+  } catch { $c.Stare.Text = "Nu am putut crea scurtatura: $_" }
+})
+
+# ---------- Statistici pe pagina Acasa ----------
+function Load-Stats {
+  try {
+    $f = Join-Path $Root 'data\oferte.json'
+    if (Test-Path $f) {
+      $txt = [System.IO.File]::ReadAllText($f)
+      $script:NrPeMagazin = @{}; $tot = 0
+      foreach ($mm in [regex]::Matches($txt, '"magazin"\s*:\s*"([^"]+)"')) { $k = $mm.Groups[1].Value; $script:NrPeMagazin[$k] = 1 + [int]$script:NrPeMagazin[$k]; $tot++ }
+      $c.StatOferte.Text = ('{0:N0}' -f $tot)
+    }
+    $mag = Read-Json (Join-Path $Root 'data\magazine.json')
+    if ($mag) { $c.StatMagazine.Text = "$(@($mag | Where-Object { $_.activ -and $_.sursa }).Count)" }
+    $a = Read-Json (Join-Path $Root 'data\actualizat.json')
+    if ($a -and $a.la) {
+      $d = ([DateTimeOffset]::Parse("$($a.la)")).LocalDateTime
+      $c.StatData.Text = $d.ToString('dd.MM.yyyy  HH:mm')
+      $h = [int]((Get-Date) - $d).TotalHours
+      $c.StatDataSub.Text = if ($h -lt 1) { 'ultima actualizare - acum cateva minute' } elseif ($h -lt 48) { "ultima actualizare - acum $h ore" } else { "ultima actualizare - acum $([int]($h / 24)) zile" }
+      $c.StatDataSub.Foreground = if ($h -ge 30) { Brush '#fbbf24' } else { Brush '#8ba29e' }
+    }
+  } catch {}
+}
 
 function Set-Busy($busy) { foreach ($n in 'BPreview','BActualizare','BTeste','BPartajare','BLive','BProgram','STot','SVerifica','STrimite','SViteza') { $c[$n].IsEnabled = -not $busy }; $c.SOpreste.IsEnabled = $busy; foreach ($b in $c.PanouMagazine.Children) { $b.IsEnabled = -not $busy } }
 
@@ -167,8 +532,11 @@ function Set-CuloareStare {
   if ($t -match 'Oprit') { $col = '#ea580c' }
   elseif ($t -match 'eroare|esuat|invalid') { $col = '#dc2626' }
   elseif ($t -match 'ASTEPT|Alege') { $col = '#ea580c' }
-  elseif ($t -match 'Ruleaza|ruleaza|Opresc|pornita') { $col = '#2563eb' }
-  $c.StareBox.BorderBrush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($col)
+  elseif ($t -match 'Ruleaza|ruleaza|Opresc|pornita') { $col = '#3b82f6' }
+  $b = Brush $col
+  $c.StareBox.BorderBrush = $b; $c.StareDot.Fill = $b
+  $ocupat = ($script:Proc -and -not $script:Proc.HasExited) -or ($script:ProcC -and -not $script:ProcC.HasExited)
+  $c.Progres.Visibility = if ($ocupat) { 'Visible' } else { 'Hidden' }
 }
 
 $timer = New-Object System.Windows.Threading.DispatcherTimer
@@ -181,12 +549,17 @@ $timer.Add_Tick({
   if ($script:Proc -and $script:Proc.HasExited) {
     $c.Stare.Text = if ($script:Oprit) { 'Oprit de tine.' } elseif ($script:Proc.ExitCode -eq 0) { 'Terminat cu succes.' } else { "Terminat cu eroare (cod $($script:Proc.ExitCode))." }
     $script:Proc = $null; $script:Oprit = $false; Set-Busy $false
+    Load-Stats; Load-PanouMagazine
     if ($script:DupaProgram) {
       $script:DupaProgram = $false
       $vNou = (Get-Content (Join-Path $Root 'versiune-program.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)
       if ($vNou -and $vNou -ne $AppVersion) {
         $r = [System.Windows.MessageBox]::Show("Versiune noua: v$vNou (acum v$AppVersion). Repornesc programul acum?", 'Actualizare program', 'YesNo', 'Question')
-        if ($r -eq 'Yes') { Start-Process -FilePath (Join-Path $Root 'Pretino.bat'); $win.Close() }
+        if ($r -eq 'Yes') {
+          $vbs = Join-Path $PSScriptRoot 'Porneste-ascuns.vbs'
+          if (Test-Path $vbs) { Start-Process -FilePath 'wscript.exe' -ArgumentList "//nologo `"$vbs`"" } else { Start-Process -FilePath (Join-Path $Root 'Pretino.bat') }
+          $win.Close()
+        }
       } else { $c.Stare.Text = "Programul e la zi (v$AppVersion)." }
     }
   }
@@ -241,10 +614,8 @@ $c.SBing.Add_Click({ Start-Process 'https://www.bing.com/webmasters' })
 $c.SPageSpeed.Add_Click({ Start-Process 'https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fpretino.ro%2F&form_factor=mobile' })
 
 # ---------- Campanii si oferte (modul propriu Pretino; ruleaza in fundal) ----------
-$script:ProcC = $null
 $CampLog = $null
 $StopFlag = Join-Path $Root '.pretino-local\opreste-campanii.flag'
-function Read-Json($f) { if (Test-Path $f) { try { return (Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null } } return $null }
 function Load-Surse {
   $c.CSurse.Items.Clear()
   $cfg = Read-Json (Join-Path $Root 'data\campanii-surse.json')
@@ -312,7 +683,7 @@ $campTimer.Interval = [TimeSpan]::FromMilliseconds(1200)
 $campTimer.Add_Tick({
   Show-Progres; Set-CuloareStare
   if ($script:ProcC -and $script:ProcC.HasExited) {
-    $script:ProcC = $null; Set-BusyC $false; Load-Surse; Load-Campanii
+    $script:ProcC = $null; Set-BusyC $false; Load-Surse; Load-Campanii; Load-Stats
     $c.Stare.Text = 'Campanii: verificare terminata. Vezi raportul pentru ce a ramas neverificat.'
   }
 })
@@ -320,22 +691,42 @@ $campTimer.Start()
 Set-BusyC $false; $c.COpreste.IsEnabled = $false
 Load-Surse; Load-Campanii; Show-Progres
 
-# Pentru fiecare magazin din data\magazine.json: buton de actualizare (doar daca e pornit) + comutator Opreste / Porneste
+# Pagina Magazine: cate un card pentru fiecare magazin din data\magazine.json (actualizare doar daca e pornit + comutator Opreste / Porneste)
 function Load-PanouMagazine {
   $c.PanouMagazine.Children.Clear()
   foreach ($m in (Read-Json (Join-Path $Root 'data\magazine.json'))) {
     if (-not $m.sursa) { continue }
-    $g = New-Object System.Windows.Controls.StackPanel; $g.Orientation = 'Horizontal'; $g.Margin = [System.Windows.Thickness]::new(0,0,14,6)
+    $card = New-Object System.Windows.Controls.Border
+    $card.Style = $win.FindResource('Card'); $card.Width = 272; $card.Margin = [System.Windows.Thickness]::new(0,0,14,14)
+    $sp = New-Object System.Windows.Controls.StackPanel
+
+    $hdr = New-Object System.Windows.Controls.DockPanel; $hdr.Margin = [System.Windows.Thickness]::new(0,0,0,4)
+    $pill = New-Object System.Windows.Controls.Border; $pill.CornerRadius = [System.Windows.CornerRadius]::new(6); $pill.Padding = [System.Windows.Thickness]::new(8,2,8,2); $pill.VerticalAlignment = 'Center'
+    $pt = New-Object System.Windows.Controls.TextBlock; $pt.FontSize = 11; $pt.FontWeight = 'Bold'
+    if ($m.activ) { $pill.Background = Brush '#12302b'; $pt.Foreground = Brush '#5eead4'; $pt.Text = 'ACTIV' } else { $pill.Background = Brush '#2a1d14'; $pt.Foreground = Brush '#fb923c'; $pt.Text = 'OPRIT' }
+    $pill.Child = $pt; [System.Windows.Controls.DockPanel]::SetDock($pill, 'Right'); [void]$hdr.Children.Add($pill)
+    $nm = New-Object System.Windows.Controls.TextBlock; $nm.Text = "$($m.nume)"; $nm.FontSize = 17; $nm.FontWeight = 'Bold'; $nm.Foreground = Brush '#f3f8f7'
+    [void]$hdr.Children.Add($nm); [void]$sp.Children.Add($hdr)
+
+    $nr = [int]$script:NrPeMagazin["$($m.id)"]
+    $info = New-Object System.Windows.Controls.TextBlock; $info.Foreground = Brush '#8ba29e'; $info.Margin = [System.Windows.Thickness]::new(0,0,0,14)
+    $info.Text = if ($nr -gt 0) { ('{0:N0} oferte in catalog' -f $nr) } else { 'nicio oferta in catalog' }
+    [void]$sp.Children.Add($info)
+
+    $g = New-Object System.Windows.Controls.Grid
+    $c1 = New-Object System.Windows.Controls.ColumnDefinition; $c1.Width = [System.Windows.GridLength]::new(1, 'Star')
+    $c2 = New-Object System.Windows.Controls.ColumnDefinition; $c2.Width = [System.Windows.GridLength]::Auto
+    $g.ColumnDefinitions.Add($c1); $g.ColumnDefinitions.Add($c2)
     $b = New-Object System.Windows.Controls.Button
-    $b.Content = if ($m.activ) { "$($m.nume)" } else { "$($m.nume) (oprit)" }
+    $b.Content = 'Actualizeaza'
     $b.Style = if ($m.activ) { $win.FindResource('BtnVerde') } else { $win.FindResource('BtnGri') }
     $b.Tag = $m.id; $b.IsEnabled = [bool]$m.activ; $b.ToolTip = "Actualizeaza doar ofertele $($m.nume)"
-    $b.Padding = [System.Windows.Thickness]::new(12,6,12,6); $b.Margin = [System.Windows.Thickness]::new(0,0,3,0)
+    $b.Margin = [System.Windows.Thickness]::new(0,0,8,0)
     $b.Add_Click({ param($s, $e) $id = $s.Tag; Start-Task "actualizare-$id" "bun scripts/actualizare.js --magazin $id" })
     $t = New-Object System.Windows.Controls.Button
     $t.Content = if ($m.activ) { 'Opreste' } else { 'Porneste' }
-    $t.Style = if ($m.activ) { $win.FindResource('BtnPortocaliu') } else { $win.FindResource('BtnAlbastru') }
-    $t.Tag = @($m.id, $(if ($m.activ) { 'off' } else { 'on' }), $m.nume); $t.Padding = [System.Windows.Thickness]::new(9,6,9,6); $t.Margin = [System.Windows.Thickness]::new(0)
+    $t.Style = if ($m.activ) { $win.FindResource('BtnGri') } else { $win.FindResource('BtnAlbastru') }
+    $t.Tag = @($m.id, $(if ($m.activ) { 'off' } else { 'on' }), $m.nume); $t.Margin = [System.Windows.Thickness]::new(0)
     $t.ToolTip = if ($m.activ) { "Scoate temporar $($m.nume) de pe site (la urmatoarea publicare)" } else { "Readuce $($m.nume) pe site (la urmatoarea publicare)" }
     $t.Add_Click({ param($s, $e)
       $v = $s.Tag
@@ -346,12 +737,16 @@ function Load-PanouMagazine {
       try { $o = (& bun scripts/magazin.js $v[0] $v[1] 2>&1 | Out-String).Trim() } catch { $o = "$_" }
       Pop-Location
       $c.Stare.Text = "$o  Apasa PUBLICA LIVE ca sa se vada pe site."
-      Load-PanouMagazine
+      Load-PanouMagazine; Load-Stats
     })
+    [System.Windows.Controls.Grid]::SetColumn($t, 1)
     [void]$g.Children.Add($b); [void]$g.Children.Add($t)
-    [void]$c.PanouMagazine.Children.Add($g)
+    [void]$sp.Children.Add($g)
+    $card.Child = $sp
+    [void]$c.PanouMagazine.Children.Add($card)
   }
 }
+Load-Stats
 Load-PanouMagazine
 $c.CCauta.Add_Click({ Start-Camp '--campanii' })
 $c.CActualizeaza.Add_Click({ Start-Camp '--complet' })

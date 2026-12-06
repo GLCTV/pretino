@@ -972,3 +972,75 @@ footer .f-col a{min-height:30px;color:var(--fg2);text-decoration:none}footer .f-
 @media(max-width:1480px){.bara-in .bara-ghid{padding:0 10px}.bara-in .bara-ghid span{display:none}.bara-in a.b-nav .ic{display:none}.bara-in a.b-nav{padding:0 8px}}
 @media(max-width:1240px){.bara-in a.b-zi,.bara-in a.b-of,.bara-in a.b-cr{padding-left:10px;font-size:13px;gap:6px}.bara-in{gap:4px}}
 @media(max-width:1180px){.bara-in a.b-of .ic,.bara-in a.b-cr .ic{display:none}.bara-sep{flex-basis:6px}.bara-in a.b-nav{padding:0 6px}}
+
+/* ===== v1.84: animații premium – rundă completă ===== */
+/* 1. categoria activă: doar linia care alunecă (fără chenar dublat), pe ecranele cu mouse */
+@media(hover:hover) and (pointer:fine){
+  .antet .cats a[aria-current=page]{box-shadow:none;background:transparent}
+  .antet .cats a[aria-current=page] .cat-ic{box-shadow:0 8px 18px -8px var(--c)}
+  .antet .cats a[aria-current=page] .cat-ic+span{color:var(--c)}
+  :root[data-theme=light] .antet .cats a[aria-current=page] .cat-ic+span{color:var(--fg)}
+}
+/* 2. meniul se mută lin sub categoria aleasă */
+.mega-w{transition:left .34s cubic-bezier(.22,1,.36,1)}
+.mega-w::before{margin-left:-7px}
+/* 3. deschidere opacă din primul cadru: doar desfacere, fără transparență */
+.mega-w>.mega{background:var(--panel)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@keyframes mega-desface{from{transform:translateY(-8px) scale(.985);clip-path:inset(0 0 94% 0 round 22px)}to{transform:none;clip-path:inset(0 0 0 0 round 22px)}}
+@keyframes mega-comuta{from{transform:translateY(3px)}}
+.mega-w.comuta>.mega .mega-col{animation-duration:.3s}
+/* 4. trecere lină între pagini (Chrome/Edge): antetul rămâne pe loc, conținutul se estompează și urcă ușor */
+@view-transition{navigation:auto}
+.antet{view-transition-name:antet}
+::view-transition-old(root){animation:vt-iese .16s ease-in both}
+::view-transition-new(root){animation:vt-intra .32s cubic-bezier(.22,1,.36,1) both}
+::view-transition-group(antet){animation-duration:0s}
+@keyframes vt-iese{to{opacity:0}}
+@keyframes vt-intra{from{opacity:0;transform:translateY(10px)}}
+/* 5. insigna de Crăciun pulsează discret */
+.bara-in .b-cr .bd{animation:puls-craciun 2.6s ease-in-out infinite}
+@keyframes puls-craciun{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}50%{box-shadow:0 0 0 4px rgba(255,255,255,.18);transform:scale(1.06)}}
+/* 6. carduri: apar pe rând, lumină care trece peste poză la hover */
+.card.ap{opacity:0;transform:translateY(14px)}
+.card.ap.vazut{opacity:1;transform:none;transition:opacity .5s ease var(--d,0ms),transform .55s cubic-bezier(.22,1,.36,1) var(--d,0ms),box-shadow .25s,border-color .25s}
+.card.ap.vazut:hover{transform:translateY(-4px);transition-delay:0s}
+.poza::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);opacity:0}
+@media(hover:hover){.card:hover .poza::after{animation:lumina .8s cubic-bezier(.4,0,.2,1)}}
+@keyframes lumina{0%{transform:translateX(-120%);opacity:1}100%{transform:translateX(120%);opacity:1}}
+.card:hover .poza img{transform:scale(1.07)}
+/* 7. schelet cu strălucire până se încarcă poza */
+.incarca{position:relative}
+.incarca::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;background:linear-gradient(100deg,#eef2f1 30%,#f9fbfa 50%,#eef2f1 70%);background-size:220% 100%;animation:schelet 1.15s linear infinite;pointer-events:none}
+:root[data-theme=dark] .mo-img.incarca::before{background:linear-gradient(100deg,#1b2a27 30%,#26403a 50%,#1b2a27 70%);background-size:220% 100%}
+.incarca img{opacity:0}
+.poza img,.zi-poza img,.mo-img img,.prod-poza img{transition:opacity .35s ease,transform .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes schelet{from{background-position:120% 0}to{background-position:-120% 0}}
+/* 8. inima de la Favorite bate și împrăștie scântei; numărul din antet sare */
+.fav{overflow:visible}
+.fav.bate .ic{animation:bate .55s cubic-bezier(.3,1.8,.45,1)}
+@keyframes bate{0%{transform:scale(1)}25%{transform:scale(.7)}55%{transform:scale(1.35)}100%{transform:scale(1)}}
+.scantei{position:absolute;inset:0;pointer-events:none}
+.scantei i{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#e0475b;transform:rotate(var(--u)) translateY(0);animation:scanteie .6s cubic-bezier(.2,.8,.2,1) forwards}
+.scantei i:nth-child(even){background:#ffb3c0;width:4px;height:4px}
+@keyframes scanteie{0%{opacity:1;transform:rotate(var(--u)) translateY(-4px) scale(1)}100%{opacity:0;transform:rotate(var(--u)) translateY(-22px) scale(.4)}}
+.ibtn .nr.sare{animation:nr-sare .5s cubic-bezier(.3,1.8,.45,1)}
+@keyframes nr-sare{0%{transform:scale(1)}40%{transform:scale(1.5)}100%{transform:scale(1)}}
+/* 9. panou de jos cu subcategorii (telefon/tabletă) */
+.panou-fundal{position:fixed;inset:0;z-index:120;background:rgba(3,12,10,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;transition:opacity .3s ease}
+.panou-fundal.on{opacity:1}
+.panou-cat{position:fixed;left:0;right:0;bottom:0;z-index:121;max-height:82vh;overflow-y:auto;overscroll-behavior:contain;padding:8px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:var(--panel);border-top:3px solid var(--c,var(--acc));box-shadow:0 -20px 50px -20px rgba(0,0,0,.6);transform:translateY(105%);transition:transform .38s cubic-bezier(.22,1,.36,1)}
+.panou-cat.on{transform:none}
+.panou-deschis body{overflow:hidden}
+.pc-maner{display:block;width:44px;height:5px;margin:2px auto 10px;border-radius:3px;background:var(--bd2,rgba(127,127,127,.4))}
+.pc-cap{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.pc-cap .cat-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--c);color:#fff}.pc-cap .cat-ic .ic{width:22px;height:22px;color:#fff}
+.pc-cap b{font-size:17px;flex:1}
+.pc-x{width:36px;height:36px;border:0;border-radius:50%;background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--fg);font-size:22px;line-height:1;cursor:pointer}
+.panou-cat .mega-subs{grid-template-columns:1fr 1fr;gap:6px}
+.panou-cat .mega-subs a{padding:11px 10px;border-radius:12px;background:color-mix(in srgb,var(--fg) 4%,transparent);font-size:13.5px;opacity:0;transform:translateY(10px)}
+.panou-cat.on .mega-subs a{opacity:1;transform:none;transition:opacity .35s ease,transform .4s cubic-bezier(.22,1,.36,1)}
+.panou-cat.on .mega-subs a:nth-child(2){transition-delay:.03s}.panou-cat.on .mega-subs a:nth-child(3){transition-delay:.06s}.panou-cat.on .mega-subs a:nth-child(4){transition-delay:.09s}.panou-cat.on .mega-subs a:nth-child(5){transition-delay:.12s}.panou-cat.on .mega-subs a:nth-child(6){transition-delay:.15s}.panou-cat.on .mega-subs a:nth-child(n+7){transition-delay:.18s}
+.panou-cat .mega-subs .ic{color:var(--c)}
+.pc-tot{display:flex;align-items:center;justify-content:center;height:48px;margin-top:14px;border-radius:14px;background:var(--c,var(--acc));color:#fff;font-weight:800;text-decoration:none;font-size:15px}
+:root[data-theme=light] .pc-tot{color:#fff}
+@media(prefers-reduced-motion:reduce){.card.ap{opacity:1;transform:none}.bara-in .b-cr .bd,.incarca::before{animation:none}::view-transition-old(root),::view-transition-new(root){animation:none}}

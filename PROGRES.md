@@ -357,3 +357,8 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - Bara verde de navigare (varianta C): pastile de oferte cu cifre live din catalog (nr. oferte, reducerea maximă, nr. ieftiniri azi, zile până la Crăciun recalculate în browser), separator, Magazine/Ghiduri discrete în dreapta. Iconițe noi: flacara, procent, scadere, cadou, magazin, carte.
 - Animații premium: undă la click + iconiță care sare (categorii și bara verde); indicator colorat care alunecă sub categorii; mega-meniul se deschide din categoria aleasă (săgeată, linie și strălucire în culoarea categoriei, conținut în cascadă), trecere lină între categorii, închidere animată. Respectă prefers-reduced-motion.
 - Verificat: build complet + capturi desktop (lumină/întuneric, mega-meniu) și telefon.
+
+## v1.83 (2026-12-06) – reparații după verificarea v1.82 live (ramura `reparatii-meniu`, așteaptă OK)
+- `/preturi-scazute-azi/` se generează mereu (înainte lipsea când nu existau ieftiniri, iar pe site rămânea pagina veche fără bara nouă); dacă nu sunt scăderi, arată cele mai mari reduceri acum.
+- Strălucirea iconițelor din categorii și din bara verde nu mai e tăiată (unda de click e acum într-un strat separat); unda e mai vizibilă.
+- Bara verde încape pe ecrane 1100–1480 px (text „Cum verificăm reducerile” → doar iconiță), fără să mai iasă din ecran.

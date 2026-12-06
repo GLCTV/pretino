@@ -321,8 +321,8 @@
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     var r = a.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, u = document.createElement("span");
     u.className = "unda"; u.style.width = u.style.height = d + "px"; u.style.left = e.clientX - r.left - d / 2 + "px"; u.style.top = e.clientY - r.top - d / 2 + "px";
-    a.appendChild(u); a.classList.remove("apasat"); void a.offsetWidth; a.classList.add("apasat");
-    setTimeout(function () { u.remove(); a.classList.remove("apasat"); }, 650);
+    var cl = document.createElement("span"); cl.className = "unda-w"; cl.appendChild(u); a.appendChild(cl); a.classList.remove("apasat"); void a.offsetWidth; a.classList.add("apasat");
+    setTimeout(function () { cl.remove(); a.classList.remove("apasat"); }, 650);
   });
   // insigna „X zile” până la Crăciun, recalculată în browser (ora României)
   (function () {

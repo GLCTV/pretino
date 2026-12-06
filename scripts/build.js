@@ -509,37 +509,21 @@ ${sim.length ? `<section class="prod-sec"><h2>Oferte similare</h2>${gridCards(si
   paginaEd({ cale, titlu, descriere, migaje, catActiva: o.categorie, corp, ogImg: areImg(o) ? imgFull(o.imagine) : null });
 }
 
-// Pagini de produs pentru oferte încheiate (arhiva) sau ascunse temporar (magazin oprit / date vechi): fără 404, cu istoric și oferte similare
+// Oferte încheiate sau ascunse temporar: fără pagină proprie, adresa veche trimite la ofertele actuale din categorie
 { const arhiva = DEMO ? {} : (() => { try { return citeste("produse-arhiva.json"); } catch { return {}; } })();
   const vazute = new Set(caleProdus.keys()), inactive = [];
   for (const x of [...ascunseLista.map((o) => ({ ...o, ascuns: true })), ...Object.values(arhiva)]) if (!vazute.has(x.id)) { vazute.add(x.id); inactive.push({ ...x, ...clasifica(x), marca: marcaOfertei(x.titlu) }); }
   const listaInactive = [];
+  const redirect = (tinta) => `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="robots" content="noindex,follow"><title>Oferte actuale | ${esc(BRAND)}</title><link rel="canonical" href="${abs(tinta)}"><meta http-equiv="refresh" content="0;url=${tinta}"><script>location.replace(${JSON.stringify(tinta)})</script></head><body><p><a href="${tinta}">Vezi ofertele actuale</a></p></body></html>`;
+  pagini.push({ cale: "/oferte-incheiate/", index: false, sitemap: false, html: redirect("/") });
+  // Laur (2026-12-06): ofertele încheiate nu mai au pagină proprie și nici listă „Oferte încheiate recent”.
+  // Adresele vechi (din Google / favorite) trimit imediat la ofertele actuale din aceeași categorie.
   for (const o of inactive) {
     const cale = caleNoua(o); listaInactive.push({ o, cale });
-    const m = mag[o.magazin], c = cat[o.categorie], pt = puncte(o), oprit = oprite.has(o.magazin);
-    const vechime = o.incheiat ? (Date.now() - Date.parse(o.incheiat)) / 864e5 : 0;
-    const coada = o.ascuns ? ` – indisponibil momentan | ${BRAND}` : ` – ofertă încheiată | ${BRAND}`, sf = ` | ${BRAND}`;
-    const taie = (t, n) => (t.length <= n ? t : t.slice(0, n - 1).replace(/[\s,.(–-]+\S*$/, "") + "…");
-    const titlu = [taie(o.titlu, 75 - coada.length) + coada, taie(o.titlu, 75 - sf.length - 10) + ` (#${String(o.id).replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase()})` + sf].find((t) => !titluriProdus.has(t)) ?? `${taie(o.titlu, 55)} (${cale.slice(-7, -1)}) | ${BRAND}`;
-    titluriProdus.add(titlu);
-    const alt = altele(o), sim = sortate.filter((x) => x.categorie === o.categorie && (o.sub ? x.sub === o.sub : true) && (o.tip ? x.tip === o.tip : true)).sort((a, b) => Math.abs(a.pret - o.pret) - Math.abs(b.pret - o.pret)).slice(0, 8);
-    const subO = o.sub ? subcategoriiDe(o.categorie).find((x) => x.id === o.sub) : null, caleCat = `/categorie/${o.categorie}/`, caleSub = subO && subPagini.includes(`${caleCat}${subO.id}/`) ? `${caleCat}${subO.id}/` : null;
-    const stare = o.ascuns ? (oprit ? `Momentan nu afișăm ofertele ${numeMag(o.magazin)}.` : "Oferta nu a mai putut fi verificată recent, așa că nu o mai afișăm până la următoarea verificare.") : `Oferta s-a încheiat${o.incheiat ? ` (ultima dată văzută pe ${dataRo(o.incheiat + "T12:00:00Z")})` : ""}: produsul nu mai are reducere în catalogul Pretino.`;
-    paginaEd({ cale, titlu, descriere: `${o.titlu.length > 110 ? o.titlu.slice(0, 107).trimEnd() + "…" : o.titlu}: ${o.ascuns ? "momentan indisponibil" : "oferta s-a încheiat"}. Ultimul preț văzut: ${lei(o.pret)}. Vezi istoricul prețului și oferte similare actuale.`,
-      migaje: [{ nume: "Acasă", cale: "/" }, ...(c ? [{ nume: c.nume, cale: caleCat }] : []), ...(caleSub ? [{ nume: subO.nume, cale: caleSub }] : []), { nume: o.titlu.length > 60 ? o.titlu.slice(0, 57).trimEnd() + "…" : o.titlu, cale }],
-      catActiva: o.categorie, noindex: vechime > 30, sitemap: false, ogImg: areImg(o) ? imgFull(o.imagine) : null,
-      corp: `<div class="prod prod-inactiv"><div class="prod-poza${areImg(o) ? "" : " fara"}">${areImg(o) ? `<img src="${esc(imgFull(o.imagine))}" alt="${esc(o.titlu)}" decoding="async" referrerpolicy="no-referrer" width="560" height="420"${imgFull(o.imagine) !== o.imagine ? ` data-t="${esc(o.imagine)}"` : ""} onload="this.parentNode.classList.add('ok')" onerror="if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}this.parentNode.classList.add('fara')">` : ""}<span class="badge badge-gri">${o.ascuns ? "Indisponibil" : "Încheiată"}</span></div>
-<div class="prod-info"><h1>${esc(o.titlu)}</h1><p class="prod-mag">${esc(numeMag(o.magazin))}${o.marca && marciPagina.some((b) => b.id === o.marca.id) ? ` · <a href="/brand/${esc(o.marca.id)}/">${esc(o.marca.nume)}</a>` : ""}</p>
-<div class="stare-inactiv"><b>${o.ascuns ? "Momentan indisponibil" : "Ofertă încheiată"}</b><p>${esc(stare)}</p></div>
-<div class="prod-pret pret-vechi-inactiv"><span>Ultimul preț văzut</span><b>${lei(o.pret)}</b><s>${lei(o.pretVechi)}</s></div>
-${!oprit && /^https?:/.test(o.url ?? "") ? `<a class="btn prod-btn btn-sec" href="${esc(o.url)}" rel="sponsored nofollow noopener" target="_blank">Verifică prețul actual la ${esc(numeMag(o.magazin))} ${icoana("extern")}</a>` : ""}
-<p class="legaturi">${caleSub ? `<a class="mare" href="${caleSub}">Oferte actuale la ${esc(jos(subO.nume))}</a>` : c ? `<a class="mare" href="${caleCat}">Oferte actuale la ${esc(jos(c.nume))}</a>` : ""}<a href="/cauta/?q=${encodeURIComponent(o.titlu.split(/\s+/).slice(0, 4).join(" "))}">Caută produse asemănătoare</a></p></div></div>
-${pt.length >= 2 ? `<section class="prod-sec"><h2>Istoricul prețului</h2><div class="grafic-w">${graficPret(pt, o.pret)}</div></section>` : ""}
-${alt.length ? `<section class="prod-sec"><h2>Același model la alte magazine, acum</h2><div class="compara-tab">${alt.map((x) => `<div class="cmp-r" data-id="${esc(x.id)}" data-m="${esc(x.magazin)}" data-c="${esc(x.categorie ?? "")}"><a href="${caleProdus.get(x.id)}">${esc(x.titlu)}</a><span>${esc(numeMag(x.magazin))}</span><b>${lei(x.pret)}</b><i></i><a class="btn" href="${esc(x.url)}" rel="sponsored nofollow noopener" target="_blank">Vezi ${icoana("extern")}</a></div>`).join("")}</div></section>` : ""}
-${sim.length ? `<section class="prod-sec"><h2>Oferte similare acum</h2>${gridCards(sim)}</section>` : ""}` });
+    const subO = o.sub ? subcategoriiDe(o.categorie).find((x) => x.id === o.sub) : null, caleCat = cat[o.categorie] ? `/categorie/${o.categorie}/` : "/";
+    const tinta = subO && subPagini.includes(`${caleCat}${subO.id}/`) ? `${caleCat}${subO.id}/` : caleCat;
+    pagini.push({ cale, index: false, sitemap: false, html: redirect(tinta) });
   }
-  if (listaInactive.length) paginaEd({ cale: "/oferte-incheiate/", titlu: `Oferte încheiate recent | ${BRAND}`, descriere: "Produse care au avut reducere pe Pretino în ultimele săptămâni, dar a căror ofertă s-a încheiat sau nu mai e afișată momentan. Vezi istoricul prețului și alternative actuale.", migaje: [{ nume: "Acasă", cale: "/" }, { nume: "Oferte încheiate", cale: "/oferte-incheiate/" }], noindex: true, sitemap: false,
-    corp: `<h1>Oferte încheiate recent</h1><p class="intro">Aceste produse au avut reducere pe Pretino, dar oferta s-a încheiat sau nu o mai afișăm momentan. Pe pagina fiecăruia găsești istoricul prețului și alternative actuale.</p><ul class="lista-linkuri">${listaInactive.map((x) => `<li><a href="${x.cale}">${esc(x.o.titlu)}</a></li>`).join("")}</ul>` });
 }
 
 // Director magazine: doar magazinele cu pagina indexabila (politica de utilitate: sub MIN_MAGAZIN_INDEX oferte pagina ramane accesibila, dar nepromovata)
@@ -630,7 +614,7 @@ const CM_ON = colectie({ cale: "/cyber-monday/", nume: "Cyber Monday 2026 – of
   paginaEd({ cale: "/preturi-scazute-azi/", titlu: `Prețuri scăzute azi – produse care s-au ieftinit | ${BRAND}`, descriere: `Produsele care s-au ieftinit la ultima verificare Pretino${ziua ? ` (${ziua})` : ""}: ${sc.length} scăderi de preț și ${noi.length} produse noi la reducere. Pagina se actualizează la fiecare verificare.`, migaje: [{ nume: "Acasă", cale: "/" }, { nume: "Prețuri scăzute azi", cale: "/preturi-scazute-azi/" }],
     corp: `<h1>Prețuri scăzute azi</h1><p class="intro">Produsele care s-au ieftinit la ultima verificare a prețurilor${ziua ? `, din ${esc(ziua)}` : ""}, ordonate după cât a scăzut prețul. Lista se schimbă la fiecare actualizare a prețurilor.</p>${actualizatText ? `<p class="actualizat">${esc(actualizatText)}</p>` : ""}
 ${sc.length ? `<h2>S-au ieftinit (${sc.length})</h2><div class="grid">${sc.slice(0, 48).map((o, i) => card(o, i).replace('<span class="econ-txt">', `<span class="scazut">↓ cu ${lei(scadere(o))} față de verificarea anterioară</span><span class="econ-txt">`)).join("")}</div>` : `<p class="intro">Nicio scădere de preț la ultima verificare.</p>`}
-${noi.length ? `<h2>Noi la reducere</h2>${gridCards(noi)}` : ""}${!sc.length && !noi.length ? `<h2>Cele mai mari reduceri acum</h2>${gridCards(sortate.filter(areImg).slice(0, 24))}` : ""}<p class="legaturi"><a class="mare" href="/">Toate ofertele</a>${BF_ON ? `<a href="/black-friday/">Black Friday 2026</a>` : ""}${CM_ON ? `<a href="/cyber-monday/">Cyber Monday</a>` : ""}<a href="/oferte-incheiate/">Oferte încheiate recent</a></p>` });
+${noi.length ? `<h2>Noi la reducere</h2>${gridCards(noi)}` : ""}${!sc.length && !noi.length ? `<h2>Cele mai mari reduceri acum</h2>${gridCards(sortate.filter(areImg).slice(0, 24))}` : ""}<p class="legaturi"><a class="mare" href="/">Toate ofertele</a>${BF_ON ? `<a href="/black-friday/">Black Friday 2026</a>` : ""}${CM_ON ? `<a href="/cyber-monday/">Cyber Monday</a>` : ""}</p>` });
 }
 
 // Pagini pentru cautari populare

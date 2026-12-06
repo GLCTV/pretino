@@ -57,6 +57,13 @@
       else { favorite.push(id); var pr = Number(f.getAttribute("data-p")); if (pr > 0) { pretSalvat[id] = pr; pretVazut[id] = pr; } }
       store.set("pretino-fav", JSON.stringify(favorite)); store.set("pretino-fav-pret", JSON.stringify(pretSalvat)); store.set("pretino-fav-vazut", JSON.stringify(pretVazut));
       marcheazaFav(); if (onFav) onFav();
+      if (p < 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        f.classList.remove("bate"); void f.offsetWidth; f.classList.add("bate");
+        var sc = document.createElement("span"); sc.className = "scantei"; sc.setAttribute("aria-hidden", "true");
+        for (var k = 0; k < 8; k++) { var pt = document.createElement("i"); pt.style.setProperty("--u", (k * 45) + "deg"); sc.appendChild(pt); }
+        f.appendChild(sc); setTimeout(function () { sc.remove(); f.classList.remove("bate"); }, 700);
+        var nrF = $("fav-nr"); if (nrF) { nrF.classList.remove("sare"); void nrF.offsetWidth; nrF.classList.add("sare"); }
+      }
       return;
     }
     var b = e.target.closest && e.target.closest(".copiaza");
@@ -296,9 +303,16 @@
       var eraDeschis = !w.hidden && !w.classList.contains("iese");
       clearTimeout(tAscunde); w.classList.remove("iese"); w.classList.toggle("comuta", eraDeschis);
       var link = cats.querySelector('a[data-cat="' + slug + '"]');
-      if (link) { var rl = link.getBoundingClientRect(), rw = w.getBoundingClientRect(); w.style.setProperty("--c", getComputedStyle(link).getPropertyValue("--c")); if (rw.width) w.style.setProperty("--ax", Math.max(30, Math.min(rw.width - 30, rl.left + rl.width / 2 - rw.left)) + "px"); }
+      if (link) w.style.setProperty("--c", getComputedStyle(link).getPropertyValue("--c"));
       w.hidden = !gasit; document.documentElement.classList.toggle("mega-deschis", gasit);
-      if (gasit && !eraDeschis && link) { var rw2 = w.getBoundingClientRect(), rl2 = link.getBoundingClientRect(); w.style.setProperty("--ax", Math.max(30, Math.min(rw2.width - 30, rl2.left + rl2.width / 2 - rw2.left)) + "px"); }
+      // meniul se așază sub categoria aleasă (în limitele antetului), iar săgeata cade exact pe mijlocul ei
+      if (gasit && link) {
+        var ant = w.parentNode.getBoundingClientRect(), rl = link.getBoundingClientRect(), W = w.offsetWidth;
+        var centru = rl.left + rl.width / 2 - ant.left, st = Math.max(16, Math.min(ant.width - W - 16, centru - W / 2));
+        if (!eraDeschis) w.style.transition = "none";
+        w.style.left = st + "px"; w.style.transform = "none"; w.style.setProperty("--ax", Math.round(centru - st) + "px");
+        if (!eraDeschis) { void w.offsetWidth; w.style.transition = ""; }
+      }
       Array.prototype.forEach.call(cats.querySelectorAll("a[data-cat]"), function (a) { a.classList.toggle("mega-on", gasit && a.getAttribute("data-cat") === slug); });
     };
     var inchide = function () { clearTimeout(tDesch); tInch = setTimeout(function () { activ = ""; ascunde(); Array.prototype.forEach.call(cats.querySelectorAll(".mega-on"), function (a) { a.classList.remove("mega-on"); }); }, 180); };
@@ -330,6 +344,85 @@
     try { var p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bucharest", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).split("-").map(Number);
       var z = Math.round((Date.UTC(p[0], 11, 25) - Date.UTC(p[0], p[1] - 1, p[2])) / 864e5);
       if (z < 0) b.hidden = true; else { b.textContent = z > 1 ? z + " zile" : z === 1 ? "mâine" : "azi"; b.hidden = false; } } catch (er) {}
+  })();
+  var miscare = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // 5. cifrele din bara verde „numără” la prima vizită din sesiune; insigna de Crăciun pulsează discret
+  (function () {
+    if (!miscare) return;
+    var prima = false; try { prima = !sessionStorage.getItem("pretino-nr"); sessionStorage.setItem("pretino-nr", "1"); } catch (e) {}
+    if (!prima) return;
+    Array.prototype.forEach.call(document.querySelectorAll(".bara-in .bd:not([data-craciun])"), function (b) {
+      var t = b.textContent, m = t.match(/^(-?)([\d.]+)(%?)$/); if (!m) return;
+      var tinta = Number(m[2].replace(/\./g, "")), t0 = performance.now(), dur = 900;
+      var pas = function (now) { var x = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - x, 3), v = Math.round(tinta * e);
+        b.textContent = m[1] + v.toLocaleString("ro-RO") + m[3]; if (x < 1) requestAnimationFrame(pas); else b.textContent = t; };
+      b.textContent = m[1] + "0" + m[3]; requestAnimationFrame(pas);
+    });
+  })();
+  // 6 + 7. carduri: apar pe rând când intră în ecran; până vine poza se vede o strălucire (schelet)
+  (function () {
+    var io = miscare && "IntersectionObserver" in window ? new IntersectionObserver(function (ints) {
+      var n = 0;
+      ints.forEach(function (it) { if (!it.isIntersecting) return; var c = it.target; io.unobserve(c); c.style.setProperty("--d", Math.min(n++, 8) * 55 + "ms"); c.classList.add("vazut"); });
+    }, { rootMargin: "0px 0px -6% 0px" }) : null;
+    var schelet = function (img) {
+      var box = img.parentNode; if (!box || img.complete && img.naturalWidth) return;
+      box.classList.add("incarca");
+      var gata = function () { box.classList.remove("incarca"); };
+      img.addEventListener("load", gata, { once: true }); img.addEventListener("error", gata, { once: true });
+      if (img.complete) gata();
+    };
+    var pregateste = function (rad) {
+      if (!rad.querySelectorAll) return;
+      var carduri = rad.matches && rad.matches(".card") ? [rad] : rad.querySelectorAll(".card");
+      Array.prototype.forEach.call(carduri, function (c) { if (c.classList.contains("ap") || !io) return; c.classList.add("ap"); io.observe(c); });
+      Array.prototype.forEach.call(rad.querySelectorAll(".poza img, .zi-poza img, .mo-img img, .prod-poza img"), schelet);
+    };
+    pregateste(document);
+    if ("MutationObserver" in window) new MutationObserver(function (ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) pregateste(n); }); }); }).observe(document.body, { childList: true, subtree: true });
+  })();
+  // 9. telefon/tabletă: la atingerea unei categorii urcă de jos un panou cu subcategoriile
+  (function () {
+    var cats = document.querySelector(".antet .cats"); if (!cats || matchMedia("(hover:hover) and (pointer:fine)").matches) return;
+    var frag = null, cerut = null, panou = null, fundal = null;
+    var incarca = function () {
+      if (!cerut) cerut = fetch("/mega-meniu.txt?v=" + ((document.querySelector('link[href^="/stil.css"]') || {}).href || "").split("v=")[1]).then(function (r) { return r.ok ? r.text() : ""; }).then(function (h) { var d = document.createElement("div"); d.innerHTML = h; frag = d; return d; }).catch(function () { return null; });
+      return cerut;
+    };
+    var inchide = function () {
+      if (!panou) return; panou.classList.remove("on"); fundal.classList.remove("on"); document.documentElement.classList.remove("panou-deschis");
+      var p = panou, f = fundal; panou = fundal = null; setTimeout(function () { p.remove(); f.remove(); }, 320);
+    };
+    var deschide = function (a, m) {
+      var slug = a.getAttribute("data-cat"), nume = a.textContent.trim(), c = getComputedStyle(a).getPropertyValue("--c");
+      var subs = m.querySelector(".mega-subs"), jos = m.querySelector(".mega-jos");
+      fundal = document.createElement("div"); fundal.className = "panou-fundal";
+      panou = document.createElement("div"); panou.className = "panou-cat"; panou.setAttribute("role", "dialog"); panou.setAttribute("aria-modal", "true"); panou.setAttribute("aria-label", nume);
+      panou.style.setProperty("--c", c);
+      panou.innerHTML = '<span class="pc-maner" aria-hidden="true"></span><div class="pc-cap"><span class="cat-ic">' + (a.querySelector(".cat-ic") || { innerHTML: "" }).innerHTML + '</span><b></b><button type="button" class="pc-x" aria-label="Închide">×</button></div>';
+      panou.querySelector("b").textContent = nume;
+      if (subs) panou.appendChild(subs.cloneNode(true));
+      var tot = document.createElement("a"); tot.className = "pc-tot"; tot.href = a.getAttribute("href");
+      var jt = jos && jos.querySelector("a.mare"); tot.textContent = jt ? jt.textContent.replace("Toate ofertele", "Vezi toate ofertele") : "Vezi toate ofertele"; panou.appendChild(tot);
+      document.body.appendChild(fundal); document.body.appendChild(panou); document.documentElement.classList.add("panou-deschis");
+      requestAnimationFrame(function () { requestAnimationFrame(function () { fundal.classList.add("on"); panou.classList.add("on"); }); });
+      fundal.addEventListener("click", inchide); panou.querySelector(".pc-x").addEventListener("click", inchide);
+      // tragere în jos pentru închidere
+      var y0 = null, dy = 0;
+      panou.addEventListener("touchstart", function (e) { if (panou.scrollTop > 0) return; y0 = e.touches[0].clientY; dy = 0; panou.style.transition = "none"; }, { passive: true });
+      panou.addEventListener("touchmove", function (e) { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); panou.style.transform = "translateY(" + dy + "px)"; }, { passive: true });
+      panou.addEventListener("touchend", function () { if (y0 === null) return; y0 = null; panou.style.transition = ""; panou.style.transform = ""; if (dy > 90) inchide(); });
+      setTimeout(function () { var x = panou && panou.querySelector(".pc-x"); if (x) x.focus({ preventScroll: true }); }, 50);
+    };
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") inchide(); });
+    cats.addEventListener("touchstart", incarca, { passive: true, once: true });
+    cats.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[data-cat]"); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var slug = a.getAttribute("data-cat");
+      var gata = function (d) { var m = d && d.querySelector('.mega[data-cat="' + slug + '"]'); if (!m || !m.querySelector(".mega-subs a")) { location.href = a.href; return; } deschide(a, m); };
+      e.preventDefault();
+      if (frag) gata(frag); else incarca().then(gata);
+    });
   })();
   // antet compact la derulare
   var antetMic = function () { document.documentElement.classList.toggle("derulat", window.scrollY > 120); };

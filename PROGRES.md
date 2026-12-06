@@ -362,3 +362,15 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - `/preturi-scazute-azi/` se generează mereu (înainte lipsea când nu existau ieftiniri, iar pe site rămânea pagina veche fără bara nouă); dacă nu sunt scăderi, arată cele mai mari reduceri acum.
 - Strălucirea iconițelor din categorii și din bara verde nu mai e tăiată (unda de click e acum într-un strat separat); unda e mai vizibilă.
 - Bara verde încape pe ecrane 1100–1480 px (text „Cum verificăm reducerile” → doar iconiță), fără să mai iasă din ecran.
+
+## v1.84 (2026-12-06) – animații premium, rundă completă (ramura `animatii-premium`, așteaptă OK)
+1. Categoria activă: doar linia care alunecă + nume colorat (fără chenar dublat) pe ecrane cu mouse.
+2. Mega-meniul se așază sub categoria aleasă (în limitele antetului), săgeata exact pe mijloc; se mută lin între categorii.
+3. Deschidere opacă din primul cadru (doar desfacere + conținut în cascadă).
+4. Trecere lină între pagini (View Transitions, Chrome/Edge): antetul rămâne, conținutul se estompează și urcă.
+5. Cifrele din bara verde numără de la 0 la prima vizită din sesiune; insigna de Crăciun pulsează discret.
+6. Carduri: apar pe rând când intră în ecran; zoom + lumină care trece peste poză la hover.
+7. Schelet cu strălucire până se încarcă pozele (carduri, oferta zilei, mega-meniu, pagina produsului).
+8. Favorite: inima bate și împrăștie scântei, numărul din antet sare.
+9. Telefon/tabletă: atingerea unei categorii deschide un panou de jos cu subcategoriile (închidere: fundal, ×, Escape, tragere în jos).
++ Eliminată pagina „Oferte încheiate recent” și paginile ofertelor încheiate/ascunse: adresele vechi trimit imediat la ofertele actuale din categorie (/oferte-incheiate/ → prima pagină).

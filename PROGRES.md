@@ -352,3 +352,8 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - Prima pagină: rândul de populare a urcat imediat sub banda „de ce Pretino” și se numește „Cele mai accesate azi” (click-urile reale de azi, câmpul nou `a` din /_s/p). Dacă azi sunt sub 4 oferte, arată „Cele mai accesate în ultimele 14 zile”. Fiecare card are locul (#1, #2…).
 - Panou (worker): /_s/p întoarce și `a` = ofertele apăsate azi (ziua din România). Panoul se republică automat la PUBLICĂ LIVE (cod schimbat).
 - Verificat: build real, capturi desktop 1440 și telefon 390 (temă închisă și deschisă) pentru sugestii, „Cele mai accesate azi” (cu date simulate pentru /_s/p) și bara de jos; aceleași 5 eșecuri vechi la teste.
+
+## v1.82 (2026-12-06) – ramura `meniu-premium`, așteaptă OK
+- Bara verde de navigare (varianta C): pastile de oferte cu cifre live din catalog (nr. oferte, reducerea maximă, nr. ieftiniri azi, zile până la Crăciun recalculate în browser), separator, Magazine/Ghiduri discrete în dreapta. Iconițe noi: flacara, procent, scadere, cadou, magazin, carte.
+- Animații premium: undă la click + iconiță care sare (categorii și bara verde); indicator colorat care alunecă sub categorii; mega-meniul se deschide din categoria aleasă (săgeată, linie și strălucire în culoarea categoriei, conținut în cascadă), trecere lină între categorii, închidere animată. Respectă prefers-reduced-motion.
+- Verificat: build complet + capturi desktop (lumină/întuneric, mega-meniu) și telefon.

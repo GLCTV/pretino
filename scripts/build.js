@@ -186,12 +186,26 @@ ${mi.length ? `<nav class="f-col magazine-f" aria-label="Magazine"><h2>Magazine<
 // bara de sus cu codul de cupon (din data/magazine.json -> cupon), ca la eMAG
 const PROMO = (() => { const c = Object.values(CUPOANE)[0]; return c ? `<div class="promo">Cupon ${esc(c.nume)}: <b>${esc(c.cod)}</b><span> – ${esc(c.text)}, îl introduci în coș</span></div>` : ""; })();
 // bara colorata de navigare (stil eMAG): doar paginile care exista
-const BARA = () => [["/#ofertele-zilei", "Ofertele zilei"], ...(topuri.length ? [["/top-oferte/", "Cele mai mari reduceri"]] : []), ["/preturi-scazute-azi/", "Prețuri scăzute azi"], ["/cadouri/", "Cadouri de Crăciun"], ...(magCuOferte.some((m) => magIndexabil(m.id)) ? [["/magazine/", "Magazine"]] : []), ["/ghiduri/", "Ghiduri"]];
+// Varianta C: grup de oferte (pastile cu cifre live din catalog) | navigare simpla in dreapta
+const ZILE_CRACIUN = (() => { const azi = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Bucharest" })); const z = Math.ceil((new Date(azi.getFullYear(), 11, 25) - new Date(azi.getFullYear(), azi.getMonth(), azi.getDate())) / 864e5); return z; })();
+const BARA = () => {
+  const nrSc = sortate.filter((o) => scadere(o) > 0).length, nrNoi = sortate.filter(nouAzi).length, maxRed = sortate.length ? reducere(sortate[0]) : 0;
+  return [
+    { h: "/#ofertele-zilei", n: "Ofertele zilei", ic: "flacara", cls: "b-zi", bd: oferte.length ? oferte.length.toLocaleString("ro-RO") : "", t: `${oferte.length.toLocaleString("ro-RO")} oferte în catalog` },
+    ...(topuri.length ? [{ h: "/top-oferte/", n: "Cele mai mari reduceri", ic: "procent", cls: "b-of b-red", bd: maxRed ? `-${maxRed}%` : "", t: `Reduceri de până la ${maxRed}%` }] : []),
+    { h: "/preturi-scazute-azi/", n: "Prețuri scăzute azi", ic: "scadere", cls: "b-of b-jos", bd: nrSc ? nrSc.toLocaleString("ro-RO") : nrNoi ? "NOU" : "", t: nrSc ? `${nrSc} produse s-au ieftinit la ultima verificare` : "Produse noi la reducere" },
+    { h: "/cadouri/", n: "Cadouri de Crăciun", ic: "cadou", cls: "b-cr", bd: ZILE_CRACIUN > 1 ? `${ZILE_CRACIUN} zile` : ZILE_CRACIUN === 1 ? "mâine" : ZILE_CRACIUN === 0 ? "azi" : "", t: "Zile până la Crăciun", craciun: true },
+    ...(magCuOferte.some((m) => magIndexabil(m.id)) ? [{ h: "/magazine/", n: "Magazine", ic: "magazin", cls: "b-nav" }] : []),
+    { h: "/ghiduri/", n: "Ghiduri", ic: "carte", cls: "b-nav" },
+  ];
+};
+const baraLink = (x) => `<a class="${x.cls}" href="${x.h}"${x.t ? ` title="${esc(x.t)}"` : ""}>${icoana(x.ic)}<span>${esc(x.n)}</span>${x.bd || x.craciun ? `<b class="bd"${x.craciun ? " data-craciun" : ""}${x.bd ? "" : " hidden"}>${esc(x.bd)}</b>` : ""}</a>`;
+const baraHtml = () => { const l = BARA(), of = l.filter((x) => x.cls !== "b-nav"), nav = l.filter((x) => x.cls === "b-nav"); return `${of.map(baraLink).join("")}<span class="bara-sep" aria-hidden="true"></span>${nav.map(baraLink).join("")}`; };
 const antet = (catActiva) => `${PROMO}<header class="antet"><div class="antet-in">
 <div class="rand1"><a class="logo" href="/" aria-label="${esc(SITE_NAME)} – prima pagină"><img class="l-noapte" src="/logo-dark-antet.svg?v=${VER_ASSET}" alt="${esc(SITE_NAME)}" width="190" height="35"><img class="l-lumina" src="/logo-antet.svg?v=${VER_ASSET}" alt="" width="190" height="35" aria-hidden="true"></a>
 <form id="cautare" class="cauta" role="search" action="/cauta/" method="get"><label class="cauta-in"><span class="sr">Caută oferte</span>${icoana("cauta")}<input id="q" name="q" type="search" placeholder="Caută produse, magazine sau oferte…" autocomplete="off" enterkeyhint="search"></label><button type="submit">Caută</button><div id="sugestii" class="sugestii" hidden></div></form>
 <div class="unelte"><a class="ibtn" id="fav-link" href="/favorite/" aria-label="Favorite">${icoana("inima")}<span class="ibtn-t">Favorite</span><span class="nr" id="fav-nr" hidden>0</span></a><button class="ibtn" id="tema" type="button" aria-label="Schimbă tema (închisă / deschisă)"><span class="tema-luna">${icoana("luna")}</span><span class="tema-soare">${icoana("soare")}</span></button></div></div></div>
-<nav class="bara-nav" aria-label="Pagini principale"><div class="bara-in">${BARA().map(([h, n]) => `<a href="${h}">${esc(n)}</a>`).join("")}<a class="bara-ghid" href="${CALE_GHID}">${icoana("bifa")}Cum verificăm reducerile</a></div></nav>
+<nav class="bara-nav" aria-label="Pagini principale"><div class="bara-in">${baraHtml()}<a class="bara-ghid" href="${CALE_GHID}">${icoana("bifa")}Cum verificăm reducerile</a></div></nav>
 <div class="antet-in"><nav class="cats" aria-label="Categorii">${categorii.map((c) => `<a href="/categorie/${c.slug}/" data-cat="${c.slug}"${c.slug === catActiva ? ' aria-current="page"' : ""}><span class="cat-ic">${icoana(c.slug)}</span><span>${esc(c.nume)}</span></a>`).join("")}</nav></div></header>`;
 
 // preconectare la CDN-urile pozelor de produs folosite chiar in pagina (primele 2 gazde)

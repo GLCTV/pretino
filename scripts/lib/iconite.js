@@ -1,5 +1,12 @@
 // Iconite proprii Pretino (contur 24x24, stroke currentColor). Caile sunt desenate pentru Pretino; nu provin dintr-un pachet extern.
 const I = {
+  // bara de navigare
+  flacara: '<path class="f" d="M12 21.5c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.3-5.4 3.6-7.6.4 1.6 1.3 2.6 2.4 3.1C11.4 7.3 12.6 4.6 15 2.5c.2 3.3 3.5 6 3.5 11 0 4.4-2.8 8-6.5 8Z"/><path d="M12 21.5c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.3-5.4 3.6-7.6.4 1.6 1.3 2.6 2.4 3.1C11.4 7.3 12.6 4.6 15 2.5c.2 3.3 3.5 6 3.5 11 0 4.4-2.8 8-6.5 8Z"/>',
+  procent: '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.3"/><circle cx="17" cy="17" r="2.3"/>',
+  scadere: '<path d="m3 7 6.5 6.5 4-4L21 17"/><path d="M15 17h6v-6"/>',
+  cadou: '<rect class="f" x="4" y="11" width="16" height="10" rx="1.5"/><rect x="3" y="7.5" width="18" height="3.5" rx="1"/><path d="M4 11v8.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V11M12 7.5V21"/><path d="M12 7.5C10.5 3.5 6.5 3.8 7 6.2c.3 1.3 2.6 1.3 5 1.3 2.4 0 4.7 0 5-1.3.5-2.4-3.5-2.7-5 1.3"/>',
+  magazin: '<path d="M4 9.5V20h16V9.5"/><path d="M3 9.5 5 4h14l2 5.5c0 1.5-1.3 2.5-2.75 2.5S15.5 11 15.5 9.5c0 1.5-1.4 2.5-2.75 2.5h-1.5C9.9 12 8.5 11 8.5 9.5 8.5 11 7.2 12 5.75 12S3 11 3 9.5Z"/><path d="M10 20v-4.5h4V20"/>',
+  carte: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z"/>',
   // categorii
   electronice: '<rect x="4" y="4.5" width="16" height="11" rx="2"/><path d="M2.5 19h19"/><path d="M7.5 12.5 10 10l2 2 4.5-4.5"/><path d="M14 7.5h2.5V10"/>',
   electrocasnice: '<rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><circle cx="12" cy="13.5" r="4.6"/><path class="f" d="M8.2 14.2a3.9 3.9 0 0 0 7.6 0c-1.3.8-2.5.8-3.8 0s-2.5-.8-3.8 0Z"/><path d="M7.5 6h.01M10.5 6h.01M15 6h2"/>',

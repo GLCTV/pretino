@@ -276,7 +276,8 @@
   // mega-meniu la categorii (doar pe ecrane cu mouse): fragmentul /mega.html se incarca la prima trecere peste categorii
   (function () {
     var cats = document.querySelector(".antet .cats"); if (!cats || !matchMedia("(hover:hover) and (pointer:fine)").matches) return;
-    var w = null, cerut = false, tDesch = null, tInch = null, activ = "";
+    var w = null, cerut = false, tDesch = null, tInch = null, tAscunde = null, activ = "";
+    var ascunde = function () { if (!w || w.hidden) return; w.classList.add("iese"); clearTimeout(tAscunde); tAscunde = setTimeout(function () { if (w.classList.contains("iese")) { w.hidden = true; w.classList.remove("iese"); } }, 170); document.documentElement.classList.remove("mega-deschis"); };
     var pregateste = function () {
       if (cerut) return; cerut = true;
       fetch("/mega-meniu.txt?v=" + (document.querySelector('link[href^="/stil.css"]') || {}).href.split("v=")[1]).then(function (r) { return r.ok ? r.text() : ""; }).then(function (h) {
@@ -292,16 +293,43 @@
       activ = slug; if (!w) return;
       var gasit = false;
       Array.prototype.forEach.call(w.children, function (m) { var ok = m.getAttribute("data-cat") === slug; m.hidden = !ok; if (ok) gasit = true; });
+      var eraDeschis = !w.hidden && !w.classList.contains("iese");
+      clearTimeout(tAscunde); w.classList.remove("iese"); w.classList.toggle("comuta", eraDeschis);
+      var link = cats.querySelector('a[data-cat="' + slug + '"]');
+      if (link) { var rl = link.getBoundingClientRect(), rw = w.getBoundingClientRect(); w.style.setProperty("--c", getComputedStyle(link).getPropertyValue("--c")); if (rw.width) w.style.setProperty("--ax", Math.max(30, Math.min(rw.width - 30, rl.left + rl.width / 2 - rw.left)) + "px"); }
       w.hidden = !gasit; document.documentElement.classList.toggle("mega-deschis", gasit);
+      if (gasit && !eraDeschis && link) { var rw2 = w.getBoundingClientRect(), rl2 = link.getBoundingClientRect(); w.style.setProperty("--ax", Math.max(30, Math.min(rw2.width - 30, rl2.left + rl2.width / 2 - rw2.left)) + "px"); }
       Array.prototype.forEach.call(cats.querySelectorAll("a[data-cat]"), function (a) { a.classList.toggle("mega-on", gasit && a.getAttribute("data-cat") === slug); });
     };
-    var inchide = function () { clearTimeout(tDesch); tInch = setTimeout(function () { activ = ""; if (w) w.hidden = true; document.documentElement.classList.remove("mega-deschis"); Array.prototype.forEach.call(cats.querySelectorAll(".mega-on"), function (a) { a.classList.remove("mega-on"); }); }, 180); };
+    var inchide = function () { clearTimeout(tDesch); tInch = setTimeout(function () { activ = ""; ascunde(); Array.prototype.forEach.call(cats.querySelectorAll(".mega-on"), function (a) { a.classList.remove("mega-on"); }); }, 180); };
     Array.prototype.forEach.call(cats.querySelectorAll("a[data-cat]"), function (a) {
       a.addEventListener("mouseenter", function () { pregateste(); clearTimeout(tInch); clearTimeout(tDesch); var sl = a.getAttribute("data-cat"); tDesch = setTimeout(function () { arata(sl); }, w && !w.hidden ? 0 : 140); });
       a.addEventListener("mouseleave", inchide);
     });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && w) { w.hidden = true; document.documentElement.classList.remove("mega-deschis"); } });
-    addEventListener("scroll", function () { if (w && !w.hidden && window.scrollY > 120) { w.hidden = true; document.documentElement.classList.remove("mega-deschis"); } }, { passive: true });
+    // indicator care alunecă sub categoria peste care e mouse-ul
+    var gl = document.createElement("span"); gl.className = "cats-glider"; gl.setAttribute("aria-hidden", "true"); cats.appendChild(gl);
+    var muta = function (a) { if (!a) { gl.classList.remove("on"); return; } gl.style.setProperty("--c", getComputedStyle(a).getPropertyValue("--c")); gl.style.width = a.offsetWidth - 24 + "px"; gl.style.transform = "translateX(" + (a.offsetLeft + 12) + "px)"; gl.classList.add("on"); };
+    cats.addEventListener("mouseover", function (e) { var a = e.target.closest && e.target.closest("a[data-cat]"); if (a) muta(a); });
+    cats.addEventListener("mouseleave", function () { var cur = cats.querySelector("a[aria-current=page]"); if (cur) muta(cur); else gl.classList.remove("on"); });
+    var cur0 = cats.querySelector("a[aria-current=page]"); if (cur0) requestAnimationFrame(function () { gl.style.transition = "none"; muta(cur0); requestAnimationFrame(function () { gl.style.transition = ""; }); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && w) ascunde(); });
+    addEventListener("scroll", function () { if (w && !w.hidden && window.scrollY > 120) ascunde(); }, { passive: true });
+  })();
+  // efect premium la click pe categorii și pe bara de navigare: undă din punctul apăsat + iconiță care sare
+  document.addEventListener("pointerdown", function (e) {
+    var a = e.target.closest && e.target.closest(".antet .cats a, .bara-in a"); if (!a || e.button > 0) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var r = a.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, u = document.createElement("span");
+    u.className = "unda"; u.style.width = u.style.height = d + "px"; u.style.left = e.clientX - r.left - d / 2 + "px"; u.style.top = e.clientY - r.top - d / 2 + "px";
+    a.appendChild(u); a.classList.remove("apasat"); void a.offsetWidth; a.classList.add("apasat");
+    setTimeout(function () { u.remove(); a.classList.remove("apasat"); }, 650);
+  });
+  // insigna „X zile” până la Crăciun, recalculată în browser (ora României)
+  (function () {
+    var b = document.querySelector("[data-craciun]"); if (!b) return;
+    try { var p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bucharest", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).split("-").map(Number);
+      var z = Math.round((Date.UTC(p[0], 11, 25) - Date.UTC(p[0], p[1] - 1, p[2])) / 864e5);
+      if (z < 0) b.hidden = true; else { b.textContent = z > 1 ? z + " zile" : z === 1 ? "mâine" : "azi"; b.hidden = false; } } catch (er) {}
   })();
   // antet compact la derulare
   var antetMic = function () { document.documentElement.classList.toggle("derulat", window.scrollY > 120); };

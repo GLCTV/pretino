@@ -380,3 +380,7 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - Produse variate pe rând (max 2/subcategorie, 4/magazin), fără repetări pe aceeași pagină. Cod: `raft()`, `mini()`, `alegeRaft()`, `cuprins()` în scripts/build.js; stiluri `.raft*`, `.mini*` la finalul src/stil.css.
 - Ghidurile (fără produse) au rămas listă de text.
 - Teste: 9 eșecuri existente și înainte (pagini de redirect pentru oferte încheiate în /produs/), nu de la această modificare.
+
+## 2026-12-07 – v1.86: antete de securitate
+- `public/_headers`, bloc `/*`: HSTS (1 an, fără subdomenii), X-Frame-Options SAMEORIGIN + CSP doar `frame-ancestors 'self'`, Permissions-Policy (fără cameră/microfon/locație/plată/USB).
+- CSP completă pe site: amânată intenționat (câștig mic pe site static, se strică ușor la magazine/poze noi).

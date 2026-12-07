@@ -374,3 +374,9 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 8. Favorite: inima bate și împrăștie scântei, numărul din antet sare.
 9. Telefon/tabletă: atingerea unei categorii deschide un panou de jos cu subcategoriile (închidere: fundal, ×, Escape, tragere în jos).
 + Eliminată pagina „Oferte încheiate recent” și paginile ofertelor încheiate/ascunse: adresele vechi trimit imediat la ofertele actuale din categorie (/oferte-incheiate/ → prima pagină).
+
+## 2026-12-07 – v1.85: pagini-hub premium (varianta B aleasă de Laur)
+- /cadouri/, /top-oferte/, /magazine/, /branduri/, /oferte/ (Căutări populare): în loc de liste de linkuri → pastile „sari la” + rânduri orizontale (carusel) cu mini-carduri de produse (poză, -%, preț nou/vechi, magazin), „Vezi toate →” și card final cu numărul de oferte.
+- Produse variate pe rând (max 2/subcategorie, 4/magazin), fără repetări pe aceeași pagină. Cod: `raft()`, `mini()`, `alegeRaft()`, `cuprins()` în scripts/build.js; stiluri `.raft*`, `.mini*` la finalul src/stil.css.
+- Ghidurile (fără produse) au rămas listă de text.
+- Teste: 9 eșecuri existente și înainte (pagini de redirect pentru oferte încheiate în /produs/), nu de la această modificare.

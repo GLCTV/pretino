@@ -5,7 +5,7 @@ import { SITE_URL } from "../src/config.js";
 import { PE_PAGINA, MIN_SUB_PAGINA } from "../src/seo.js";
 
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-const cale = (f) => "/" + f.replace(/^dist\//, "").replace(/index\.html$/, "");
+const cale = (f) => "/" + f.replace(/\\/g, "/").replace(/^dist\//, "").replace(/index\.html$/, ""); // pe Windows caile vin cu \
 const m1 = (h, re) => (h.match(re) ?? [])[1] ?? "";
 const dec = (s) => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 

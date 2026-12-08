@@ -717,7 +717,10 @@ function Get-MesajEroare($numePas, $cod) {
   if ($t -match 'lipsesc CLOUDFLARE|CLOUDFLARE_API_TOKEN') { return "${pref}: lipsesc datele Cloudflare din %LOCALAPPDATA%\Pretino\secrete.env." }
   if ($t -match 'conflict|CONFLICT|Merge conflict|rebase') { return "${pref}: Git nu a putut uni modificarile automat. Trimite jurnalul lui Claude." }
   $esec = @("$t" -split "`r?`n" | Where-Object { $_ -match '^(E\u0218EC|ESEC) ' })
-  if ($esec.Count) { return "${pref}: $($esec.Count) teste au esuat. Primul: $(($esec[0] -replace '^(E\u0218EC|ESEC)\s+','').Trim())" }
+  $crash = @(); if ("$numePas" -match 'test') { $crash = @("$t" -split "`r?`n" | Where-Object { $_ -match '^(TypeError|ReferenceError|SyntaxError|RangeError|Error):' } | Select-Object -First 1) }
+  $dupa = if ($crash.Count) { " Apoi testele s-au oprit singure ($($crash[0].Trim())), deci restul nu au rulat." } else { '' }
+  if ($esec.Count) { $prim = ($esec[0] -replace '^(E\u0218EC|ESEC)\s+','').Trim(); if ($prim.Length -gt 200) { $prim = $prim.Substring(0, 200) + '...' }; return "${pref}: $($esec.Count) teste au esuat. Primul: $prim$dupa" }
+  if ($crash.Count) { return "${pref}: testele s-au oprit cu o eroare de cod ($($crash[0].Trim())). Trimite jurnalul lui Claude." }
   $ultima = @("$t" -split "`r?`n" | Where-Object { $_ -match $ReEroare -and $_ -notmatch '^\s*OK\b' } | Select-Object -Last 1)
   if ($ultima.Count -and $ultima[0].Trim()) { $u = $ultima[0].Trim(); if ($u.Length -gt 220) { $u = $u.Substring(0, 220) + '...' }; return "${pref}: $u" }
   return "${pref} (cod $cod). Vezi jurnalul de jos."

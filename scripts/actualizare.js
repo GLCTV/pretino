@@ -2,7 +2,7 @@
 // scripts/surse/<sursa>.js (export async function citeste(magazine, secrete) -> { oferte, omise }), păstrează doar ofertele cu reducere reală,
 // scrie data/oferte.json și istoricul prețurilor. O sursă care dă eroare nu oprește celelalte, iar ofertele ei anterioare se păstrează.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { stareMagazin, rezumatActualizare } from "./lib/stare-locala.js";
+import { stareMagazin, rezumatActualizare, pastreazaLaPrimaLipsa } from "./lib/stare-locala.js";
 import { incarcaSecrete } from "./lib/secrete.js";
 import { actualizeazaIstoric } from "./lib/istoric.js";
 import { areReducereReala } from "./lib/oferta.js";
@@ -47,6 +47,11 @@ for (const sursa of surse) {
       if (!o.categorie || !categorii.has(o.categorie)) { respinse["fara categorie"] = (respinse["fara categorie"] ?? 0) + 1; continue; }
       if (!areReducereReala(o)) { respinse["fara reducere reala"] = (respinse["fara reducere reala"] ?? 0) + 1; continue; }
       bune.push(o);
+    }
+    if (sursa === "campanii") { // PC Garage: o oferta care lipseste dintr-o singura citire ramane pana la urmatoarea (vezi lib/stare-locala.js)
+      const p = pastreazaLaPrimaLipsa(pastrate, oferte, bune, verificat ?? new Date().toISOString().slice(0, 10));
+      bune.push(...p);
+      if (p.length) raport.push(`[campanii] ${p.length} oferte lipsa la aceasta citire raman pana la urmatoarea (dispar daca lipsesc si atunci)`);
     }
     rezultat.push(...bune);
     schimbat = true;

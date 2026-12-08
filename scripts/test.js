@@ -137,7 +137,7 @@ ok(existsSync("CLAUDE.md") && existsSync("README.md") && existsSync("PROGRES.md"
     ok(!idx || (idx.k?.pcgarage?.cod === "GVYDBDQ9" && (pag.length === 0 || /Cupon <b>GVYDBDQ9<\/b>/.test(acasa) === /data-m="pcgarage"/.test(acasa))), "cupon PC Garage: codul e in index si pe cardurile PC Garage"); }
   ok(pag.every((f) => !/emag\.ro/i.test(readFileSync(f, "utf8"))), "eMAG interzis (regula Profitshare): niciun link emag.ro in paginile generate"); }
 { // starea locala pentru program (tab-urile Acasa si Magazine)
-  const { stareMagazin, rezumatActualizare } = await import("./lib/stare-locala.js");
+  const { stareMagazin, rezumatActualizare, pastreazaLaPrimaLipsa } = await import("./lib/stare-locala.js");
   const prec = [{ id: "a", magazin: "x" }, { id: "b", magazin: "x" }, { id: "c", magazin: "y" }];
   const nou = [{ id: "b", magazin: "x" }, { id: "d", magazin: "x" }, { id: "e", magazin: "x" }];
   const st = stareMagazin({}, "x", { ok: true, precedente: prec, rezultat: nou, citite: 9, la: "2026-12-08T10:00:00Z" });
@@ -146,6 +146,13 @@ ok(existsSync("CLAUDE.md") && existsSync("README.md") && existsSync("PROGRES.md"
   ok(!st.x.ok && st.x.eroare === "feed indisponibil" && st.x.ultimaReusita === "2026-12-08T10:00:00Z", "program: la eroare se pastreaza data ultimei citiri reusite");
   const r = rezumatActualizare(prec, [...nou, { id: "c", magazin: "y" }]);
   ok(r.total === 4 && r.noi === 2 && r.disparute === 1 && r.peMagazin.x === 3 && r.peMagazin.y === 1, "program: rezumatul ultimei actualizari");
+  { const { mkdtempSync } = await import("node:fs"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
+    const fis = join(mkdtempSync(join(tmpdir(), "pretino-lipsa-")), "lipsa.json");
+    const vechi = [{ id: "a", magazin: "pcgarage" }, { id: "b", magazin: "pcgarage" }, { id: "c", magazin: "pcgarage" }];
+    const p1 = pastreazaLaPrimaLipsa(vechi, [{ id: "a" }, { id: "c" }], [{ id: "a" }], "scan1", fis); // b lipseste, c citit dar fara reducere
+    const p1b = pastreazaLaPrimaLipsa(vechi, [{ id: "a" }, { id: "c" }], [{ id: "a" }], "scan1", fis); // aceeasi citire, alta rulare
+    const p2 = pastreazaLaPrimaLipsa(vechi.filter((o) => o.id !== "c"), [{ id: "a" }], [{ id: "a" }], "scan2", fis); // catalogul de dupa prima citire (a, b); b lipseste si la a doua citire
+    ok(p1.map((o) => o.id).join() === "b" && p1b.map((o) => o.id).join() === "b" && p2.length === 0, "PC Garage: oferta lipsa la o citire ramane pana la urmatoarea; dispare la a doua lipsa; fara reducere dispare imediat"); }
   const ps = readFileSync("gui/Pretino.ps1", "utf8");
   ok(/^[\x00-\x7F]*$/.test(ps), "program: gui/Pretino.ps1 contine doar caractere ASCII (PowerShell 5.1)"); }
 { const { testePanou } = await import("./test-panou.js"); await testePanou(ok); }

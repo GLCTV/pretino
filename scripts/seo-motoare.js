@@ -82,23 +82,35 @@ export async function verificaSite(baza, scrie = console.log) {
 
 const postImplicit = (url, corp) => fetch(url, { method: "POST", headers: { "content-type": "application/json; charset=utf-8", "user-agent": UA }, body: JSON.stringify(corp), signal: AbortSignal.timeout(30000) }).then(async (r) => ({ status: r.status, text: await r.text() }));
 
+// Amprenta unei pagini pentru IndexNow: doar ce schimba sensul paginii (titlu, H1, descriere fara cifre, canonical, robots).
+// Preturile, data actualizarii si cardurile se schimba la fiecare publicare si NU fac pagina „modificata”.
+export function amprenta(html) {
+  const t = (re) => m1(html, re).replace(/\d[\d.,]*/g, "#").trim();
+  return createHash("sha1").update([t(/<title>([^<]*)<\/title>/), t(/<h1[^>]*>([\s\S]*?)<\/h1>/), t(/<meta name="description" content="([^"]*)"/), m1(html, /<link rel="canonical" href="([^"]*)"/), m1(html, /<meta name="robots" content="([^"]*)"/)].join("\n")).digest("hex");
+}
+
 // Trimite DOAR paginile noi sau modificate de la ultima trimitere reusita (IndexNow: Bing, Yandex, Seznam, Naver). Google nu foloseste IndexNow.
 export async function trimiteIndexNow(baza, urlsSitemap, { post = postImplicit, stare = STARE, scrie = console.log, host = new URL(SITE_URL).host, site = SITE_URL } = {}) {
   const cfg = citesteJson(CONFIG, {});
   if (!/^[0-9a-f]{8,128}$/.test(cfg.indexnowKey ?? "")) { scrie("PROBLEMA cheia IndexNow lipseste din " + CONFIG); return { trimise: 0, eroare: true }; }
   const salvat = citesteJson(stare, {});
-  const vechi = salvat.v === 2 ? salvat.h : {}; // starea veche (fara verificarea cheii) se ignora: paginile se retrimit
+  // v3 = amprente (titlu/H1/...); v2 = hash-ul intregii pagini: paginile din v2 sunt considerate deja trimise (nu se retrimit doar pentru noul mod de calcul);
+  // starea si mai veche (fara verificarea cheii) se ignora: paginile se retrimit
+  const vechi = salvat.v === 3 ? salvat.h : salvat.v === 2 ? Object.fromEntries(Object.keys(salvat.h ?? {}).map((u) => [u, null])) : {};
   // IndexNow ignora trimiterea daca fisierul cheie nu poate fi citit pe site: nu trimitem (si nu salvam starea) pana nu e publicat
   const k = await ia(`${baza}/${cfg.indexnowKey}.txt`);
   if (k.status !== 200 || k.text.trim() !== cfg.indexnowKey) { scrie(`PROBLEMA fisierul cheie IndexNow nu se deschide pe site (status ${k.status}). Apasa PUBLICA LIVE (versiunea 1.61 sau mai noua), apoi reincearca. Nu am trimis nimic.`); return { trimise: 0, eroare: true }; }
   const noi = {}; const schimbate = [];
-  const hashuri = await inParalel(urlsSitemap, 6, async (u) => { const r = await ia(peBaza(u, baza)); return r.status === 200 ? createHash("sha1").update(r.text).digest("hex") : null; });
-  urlsSitemap.forEach((u, i) => { if (!hashuri[i]) return; noi[u] = hashuri[i]; if (vechi[u] !== hashuri[i]) schimbate.push(u); });
-  if (!schimbate.length) { scrie("IndexNow: nicio pagina noua sau modificata de la ultima trimitere. Nu trimit nimic."); return { trimise: 0 }; }
+  const hashuri = await inParalel(urlsSitemap, 6, async (u) => { const r = await ia(peBaza(u, baza)); return r.status === 200 ? amprenta(r.text) : null; });
+  urlsSitemap.forEach((u, i) => { if (!hashuri[i]) return; noi[u] = hashuri[i]; if (!(u in vechi) || (vechi[u] !== null && vechi[u] !== hashuri[i])) schimbate.push(u); });
+  if (!schimbate.length) {
+    try { mkdirSync(dirname(stare), { recursive: true }); writeFileSync(stare, JSON.stringify({ v: 3, h: { ...vechi, ...noi } }, null, 1)); } catch {} // pastreaza amprentele la zi
+    scrie("IndexNow: nicio pagina noua sau modificata de la ultima trimitere. Nu trimit nimic."); return { trimise: 0 };
+  }
   const r = await post("https://api.indexnow.org/indexnow", { host, key: cfg.indexnowKey, keyLocation: `${site}/${cfg.indexnowKey}.txt`, urlList: schimbate.slice(0, 10000) });
   if (r.status === 200 || r.status === 202) {
     mkdirSync(dirname(stare), { recursive: true });
-    writeFileSync(stare, JSON.stringify({ v: 2, h: { ...vechi, ...noi } }, null, 1));
+    writeFileSync(stare, JSON.stringify({ v: 3, h: { ...vechi, ...noi } }, null, 1));
     scrie(`OK     IndexNow: ${schimbate.length} pagini trimise (status ${r.status}). Bing le va programa la accesare; indexarea nu e garantata si nu e instantanee.`);
     return { trimise: schimbate.length, pagini: schimbate };
   }
@@ -129,8 +141,8 @@ export async function masoaraViteza(baza, urls, scrie = console.log, cheie = pro
 // Paginile din sitemap care nu apar in starea locala a trimiterilor (pagini noi de la ultima trimitere reusita)
 export function paginiNetrimise(urls, stare = STARE) {
   const salvat = citesteJson(stare, {});
-  const vechi = salvat.v === 2 ? salvat.h : {};
-  return urls.filter((u) => !vechi[u]);
+  const vechi = salvat.v === 3 || salvat.v === 2 ? salvat.h ?? {} : {};
+  return urls.filter((u) => !(u in vechi));
 }
 
 export function adaugaInIstoric(intrare, fisier = ISTORIC, max = 60) {

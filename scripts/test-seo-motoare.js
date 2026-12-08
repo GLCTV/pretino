@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { tmpdir } from "node:os";
-import { verificaSite, trimiteIndexNow, adreseSitemap } from "./seo-motoare.js";
+import { verificaSite, trimiteIndexNow, adreseSitemap, amprenta } from "./seo-motoare.js";
 
 export async function testeSeoMotoare(ok) {
   const cfg = JSON.parse(readFileSync("data/seo-motoare.json", "utf8"));
@@ -31,6 +31,11 @@ export async function testeSeoMotoare(ok) {
     const stareVeche = join(tmp, "veche.json"); const { writeFileSync } = await import("node:fs"); writeFileSync(stareVeche, JSON.stringify(Object.fromEntries(urls.map((u) => [u, "x"]))));
     const n0 = trimise.length; r = await trimiteIndexNow(baza, urls, { post: post(200), stare: stareVeche, scrie: mut });
     ok(r.trimise === urls.length && trimise.length === n0 + 1, "seo-motoare: starea veche (fara verificarea cheii) este ignorata si paginile se retrimit");
+    const stareV2 = join(tmp, "v2.json"); writeFileSync(stareV2, JSON.stringify({ v: 2, h: Object.fromEntries(urls.slice(1).map((u) => [u, "hash-vechi"])) }));
+    const n2 = trimise.length; r = await trimiteIndexNow(baza, urls, { post: post(202), stare: stareV2, scrie: mut });
+    ok(r.trimise === 1 && trimise[n2].urlList[0] === urls[0] && JSON.parse(readFileSync(stareV2, "utf8")).v === 3, "seo-motoare: dupa trecerea la amprente se trimit doar paginile noi, nu toate");
+    const pag = (titlu, pret, data) => `<html><head><title>${titlu}</title><meta name="description" content="Oferte la laptopuri"><link rel="canonical" href="https://pretino.ro/x/"></head><body><h1>${titlu}</h1><p class="actualizat">Prețuri actualizate: ${data}</p><b>${pret} lei</b></body></html>`;
+    ok(amprenta(pag("Laptopuri la reducere", "1.299,99", "8 decembrie 2026")) === amprenta(pag("Laptopuri la reducere", "1.199,99", "9 decembrie 2026")) && amprenta(pag("Laptopuri la reducere", 1, 1)) !== amprenta(pag("Monitoare la reducere", 1, 1)), "seo-motoare: schimbarea preturilor si a datei nu face pagina „modificata” pentru Bing; schimbarea titlului da");
     const srvFaraCheie = Bun.serve({ port: 0, fetch: () => new Response("nu", { status: 404 }) });
     const n1 = trimise.length; const stare3 = join(tmp, "hash3.json");
     r = await trimiteIndexNow(`http://localhost:${srvFaraCheie.port}`, urls, { post: post(202), stare: stare3, scrie: mut }); srvFaraCheie.stop(true);

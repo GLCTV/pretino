@@ -2,6 +2,7 @@
 // scripts/surse/<sursa>.js (export async function citeste(magazine, secrete) -> { oferte, omise }), păstrează doar ofertele cu reducere reală,
 // scrie data/oferte.json și istoricul prețurilor. O sursă care dă eroare nu oprește celelalte, iar ofertele ei anterioare se păstrează.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { stareMagazin, rezumatActualizare } from "./lib/stare-locala.js";
 import { incarcaSecrete } from "./lib/secrete.js";
 import { actualizeazaIstoric } from "./lib/istoric.js";
 import { areReducereReala } from "./lib/oferta.js";
@@ -15,6 +16,9 @@ const secrete = incarcaSecrete();
 const precedente = citesteJson("oferte.json");
 mkdirSync("rapoarte", { recursive: true });
 const raport = [];
+// Starea fiecarui magazin la ultima citire (afisata in programul Pretino, tab-ul Magazine). Doar local, in .pretino-local.
+let stareLocala = {};
+try { stareLocala = JSON.parse(readFileSync(".pretino-local/stare-magazine.json", "utf8")); } catch {}
 // Rulare pe un singur magazin: node scripts/actualizare.js --magazin <id>. Celelalte magazine (si ofertele lor) raman neatinse.
 const ia = process.argv.indexOf("--magazin");
 const ales = ia > 0 ? process.argv[ia + 1] : null;
@@ -31,7 +35,8 @@ try { actualizat = { surse: {}, ...citesteJson("actualizat.json") }; actualizat.
 for (const sursa of surse) {
   const adaptor = new URL(`./surse/${sursa}.js`, import.meta.url);
   const pastrate = precedente.filter((o) => o.sursa === sursa && (!ales || o.magazin === ales));
-  if (!existsSync(adaptor)) { raport.push(`[${sursa}] activ, dar lipseste scripts/surse/${sursa}.js (oferte vechi pastrate: ${pastrate.length})`); rezultat.push(...pastrate); continue; }
+  const magSursa = magazine.filter((m) => m.activ && m.sursa === sursa && (!ales || m.id === ales));
+  if (!existsSync(adaptor)) { for (const m of magSursa) stareMagazin(stareLocala, m.id, { ok: false, eroare: `lipseste scripts/surse/${sursa}.js`, precedente, rezultat: pastrate }); raport.push(`[${sursa}] activ, dar lipseste scripts/surse/${sursa}.js (oferte vechi pastrate: ${pastrate.length})`); rezultat.push(...pastrate); continue; }
   try {
     const { citeste } = await import(adaptor.href);
     const { oferte, omise, esantion, categorii: catFeed, verificat } = await citeste(magazine.filter((m) => m.activ && m.sursa === sursa && (!ales || m.id === ales)), secrete);
@@ -45,10 +50,16 @@ for (const sursa of surse) {
     }
     rezultat.push(...bune);
     schimbat = true;
+    for (const m of magSursa) {
+      const sarit = Object.keys(omise ?? {}).find((k) => /sarit/i.test(k) && k.toUpperCase().includes(m.id.toUpperCase())); // ex. lipseste feed-ul magazinului din secrete.env
+      if (sarit) stareMagazin(stareLocala, m.id, { ok: false, eroare: sarit, precedente, rezultat: [] });
+      else stareMagazin(stareLocala, m.id, { ok: true, precedente, rezultat: bune, citite: oferte.filter((o) => o.magazin === m.id).length });
+    }
     if (!ales) actualizat.surse[sursa] = verificat ?? new Date().toISOString(); // „verificat” = data reala a datelor citite (ex. campanii), altfel momentul citirii cu succes
     raport.push(`[${ales ?? sursa}] ${bune.length} oferte cu reducere din ${oferte.length} citite. Omise: ${Object.entries(respinse).map(([k, v]) => `${k}=${v}`).join(", ") || "-"}`);
   } catch (e) {
     rezultat.push(...pastrate);
+    for (const m of magSursa) stareMagazin(stareLocala, m.id, { ok: false, eroare: e.message, precedente, rezultat: pastrate });
     raport.push(`[${sursa}] EROARE: ${e.message} (oferte vechi pastrate: ${pastrate.length})`);
   }
 }
@@ -64,6 +75,11 @@ if (schimbat) {
   actualizat.la = new Date().toISOString();
   writeFileSync(f("actualizat.json"), JSON.stringify(actualizat) + "\n"); // afisat pe site: „Preturi actualizate la ...”
 }
+try {
+  mkdirSync(".pretino-local", { recursive: true });
+  writeFileSync(".pretino-local/stare-magazine.json", JSON.stringify(stareLocala, null, 1) + "\n");
+  if (schimbat) writeFileSync(".pretino-local/ultima-actualizare.json", JSON.stringify(rezumatActualizare(precedente, rezultat, ales)) + "\n");
+} catch (e) { console.warn("Avertisment: starea locala pentru program nu s-a putut salva: " + e.message); }
 const text = `Actualizare Pretino ${new Date().toISOString()}\n${raport.join("\n")}\nTotal oferte: ${schimbat ? rezultat.length : precedente.length}\n`;
 writeFileSync("rapoarte/ultimul-raport.txt", text);
 console.log(text);

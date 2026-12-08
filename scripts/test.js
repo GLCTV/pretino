@@ -130,6 +130,18 @@ ok(existsSync("CLAUDE.md") && existsSync("README.md") && existsSync("PROGRES.md"
   ok(pag.length === 0 || pag.every((f) => /\/stil\.css\?v=[0-9a-f]{8}"/.test(readFileSync(f, "utf8"))), "cache: stil.css si cauta.js au versiune in URL (browserul nu foloseste varianta veche)");
   ok(!idx || (idx.k?.pcgarage?.cod === "GVYDBDQ9" && pag.length === 0 || /Cupon <b>GVYDBDQ9<\/b>/.test(readFileSync("dist/index.html", "utf8")) === idx.o.slice(0, 48).some((o) => o.m === "pcgarage")), "cupon PC Garage: codul e in index si pe cardurile PC Garage");
   ok(pag.every((f) => !/emag\.ro/i.test(readFileSync(f, "utf8"))), "eMAG interzis (regula Profitshare): niciun link emag.ro in paginile generate"); }
+{ // starea locala pentru program (tab-urile Acasa si Magazine)
+  const { stareMagazin, rezumatActualizare } = await import("./lib/stare-locala.js");
+  const prec = [{ id: "a", magazin: "x" }, { id: "b", magazin: "x" }, { id: "c", magazin: "y" }];
+  const nou = [{ id: "b", magazin: "x" }, { id: "d", magazin: "x" }, { id: "e", magazin: "x" }];
+  const st = stareMagazin({}, "x", { ok: true, precedente: prec, rezultat: nou, citite: 9, la: "2026-12-08T10:00:00Z" });
+  ok(st.x.ok && st.x.oferte === 3 && st.x.adaugate === 2 && st.x.disparute === 1 && st.x.citite === 9 && st.x.ultimaReusita === "2026-12-08T10:00:00Z", "program: starea magazinului dupa o citire reusita (noi / disparute)");
+  stareMagazin(st, "x", { ok: false, eroare: "feed indisponibil", precedente: prec, rezultat: prec.filter((o) => o.magazin === "x"), la: "2026-12-09T10:00:00Z" });
+  ok(!st.x.ok && st.x.eroare === "feed indisponibil" && st.x.ultimaReusita === "2026-12-08T10:00:00Z", "program: la eroare se pastreaza data ultimei citiri reusite");
+  const r = rezumatActualizare(prec, [...nou, { id: "c", magazin: "y" }]);
+  ok(r.total === 4 && r.noi === 2 && r.disparute === 1 && r.peMagazin.x === 3 && r.peMagazin.y === 1, "program: rezumatul ultimei actualizari");
+  const ps = readFileSync("gui/Pretino.ps1", "utf8");
+  ok(/^[\x00-\x7F]*$/.test(ps), "program: gui/Pretino.ps1 contine doar caractere ASCII (PowerShell 5.1)"); }
 { const { testePanou } = await import("./test-panou.js"); await testePanou(ok); }
 { const { testeClasificare } = await import("./test-clasificare.js"); testeClasificare(ok); }
 { const { testeSeo } = await import("./test-seo.js"); testeSeo(ok); }

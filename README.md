@@ -34,7 +34,7 @@ Buton „Pornește previzualizarea” (build + server la `http://localhost:3100`
 
 ## Publicare
 1. Modificările aprobate sunt pe `main`.
-2. Butonul „PUBLICĂ LIVE” (sau `bun scripts/publica.js --live`): verifică ramura/curățenia, urcă `backup/…`, face build, `wrangler pages deploy`, verifică `version.json` online.
+2. Butonul „PUBLICĂ LIVE” rulează pe rând (cu bifă/eroare pentru fiecare pas, sus în program): teste (dacă pică, întreabă dacă publici totuși) → `bun scripts/actualizare.js` → `bun scripts/publica.js --live` (verifică ramura/curățenia, urcă `backup/…`, face build, `wrangler pages deploy`, verifică `version.json` online) → trimitere la Bing → backup pe Google Drive (ultimele două sunt opționale: eroarea lor nu oprește publicarea).
 3. Push-ul pe `main` nu publică. `.github/workflows/deploy.yml` e doar manual (rezervă).
 
 ## Ce e unde

@@ -141,7 +141,7 @@ export async function ruleaza({ dir = ".", mod = "campanii", magazin = "toate", 
       incercate.add(s.url);
       if (blocat) { st.neverificate.push({ magazin: m, sursa: s.url, motiv: "neverificata: accesul la magazin e blocat" }); continue; }
       if (oprit()) { st.oprit = true; break; }
-      progres.magazine[m].sursaCurenta = s.url;
+      progres.magazine[m].sursaCurenta = s.url; progres.magazine[m].surse = coada.length; progres.magazine[m].surseGata = i; // pentru bara de progres din program
       log(`[${m}] ${s.url}`);
       st.numarate ??= {};
       let url = st.urmatoare[s.id] ?? s.url, pagina = 0;
@@ -222,6 +222,7 @@ export async function ruleaza({ dir = ".", mod = "campanii", magazin = "toate", 
       if (st.oprit) break;
     }
     if (progres.magazine[m].stare === "ruleaza") progres.magazine[m].stare = st.oprit ? "oprit" : "terminat";
+    if (!st.oprit) progres.magazine[m].surseGata = coada.length;
     if (st.oprit) break;
   }
 

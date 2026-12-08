@@ -3,6 +3,8 @@
 //   bun scripts/seo-motoare.js --trimite    trimite paginile NOI/MODIFICATE la Bing si alte motoare IndexNow (nu la Google)
 //   bun scripts/seo-motoare.js --viteza     masoara homepage, o categorie si un magazin cu PageSpeed Insights (mobil)
 //   bun scripts/seo-motoare.js --tot        toate cele de mai sus
+//   bun scripts/seo-motoare.js --noi        doar arata paginile din sitemap care nu au fost trimise inca (nu trimite nimic)
+// Rezultatele se pastreaza local in .pretino-local/seo-istoric.json (istoricul din tab-ul SEO al programului).
 // Optiuni: --baza <URL> (implicit https://pretino.ro). Nu publica nimic si nu modifica site-ul.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -12,6 +14,7 @@ import { incarcaSecrete } from "./lib/secrete.js";
 
 const CONFIG = "data/seo-motoare.json";
 const STARE = ".pretino-local/seo-hash.json"; // hash-uri locale ale paginilor deja trimise (nu se publica)
+const ISTORIC = ".pretino-local/seo-istoric.json"; // istoricul verificarilor (afisat in program; doar local)
 const UA = "Pretino-SEO/1.0 (+https://pretino.ro)";
 const citesteJson = (f, alt) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return alt; } };
 const dec = (s) => s.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#39;/g, "'");
@@ -97,7 +100,7 @@ export async function trimiteIndexNow(baza, urlsSitemap, { post = postImplicit, 
     mkdirSync(dirname(stare), { recursive: true });
     writeFileSync(stare, JSON.stringify({ v: 2, h: { ...vechi, ...noi } }, null, 1));
     scrie(`OK     IndexNow: ${schimbate.length} pagini trimise (status ${r.status}). Bing le va programa la accesare; indexarea nu e garantata si nu e instantanee.`);
-    return { trimise: schimbate.length };
+    return { trimise: schimbate.length, pagini: schimbate };
   }
   scrie(`PROBLEMA IndexNow a raspuns ${r.status}${r.status === 403 ? " (cheia nu a putut fi verificata: publica site-ul si reincearca)" : r.status === 422 ? " (adrese care nu apartin domeniului)" : r.status === 429 ? " (prea multe cereri, reincearca mai tarziu)" : ""}. ${String(r.text).slice(0, 200)}`);
   return { trimise: 0, eroare: true };
@@ -105,7 +108,7 @@ export async function trimiteIndexNow(baza, urlsSitemap, { post = postImplicit, 
 
 export async function masoaraViteza(baza, urls, scrie = console.log, cheie = process.env.PAGESPEED_API_KEY || incarcaSecrete().PAGESPEED_API_KEY, pauza = 30000) {
   const alese = [urls.find((u) => new URL(u).pathname === "/"), urls.find((u) => /\/categorie\/[^/]+\/$/.test(u)), urls.find((u) => /\/magazin\/[^/]+\/$/.test(u))].filter(Boolean);
-  let probleme = 0;
+  let probleme = 0; const scoruri = [];
   for (const u of alese) {
     const api = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed?strategy=mobile&locale=ro&category=performance&category=accessibility&category=seo&category=best-practices&url=" + encodeURIComponent(peBaza(u, baza)) + (cheie ? "&key=" + cheie : "");
     let r = await ia(api, { redirect: "follow" });
@@ -113,13 +116,30 @@ export async function masoaraViteza(baza, urls, scrie = console.log, cheie = pro
     if (r.status === 429) { scrie("PROBLEMA PageSpeed: limita Google. Reincearca peste cateva minute sau pune o cheie gratuita PAGESPEED_API_KEY in secrete.env (Google Cloud: activeaza PageSpeed Insights API)."); probleme++; continue; }
     if (r.status !== 200) { scrie(`PROBLEMA PageSpeed ${u}: status ${r.status}`); probleme++; continue; }
     const j = JSON.parse(r.text); const lh = j.lighthouseResult; const cat = (n) => Math.round((lh.categories[n]?.score ?? 0) * 100); const au = (n) => lh.audits[n]?.displayValue ?? "?";
+    scoruri.push({ pagina: new URL(u).pathname, perf: cat("performance"), acc: cat("accessibility"), practici: cat("best-practices"), seo: cat("seo"), lcp: au("largest-contentful-paint"), cls: au("cumulative-layout-shift") });
     scrie(`${new URL(u).pathname}  Performanta ${cat("performance")} | Accesibilitate ${cat("accessibility")} | Practici ${cat("best-practices")} | SEO ${cat("seo")} | LCP ${au("largest-contentful-paint")} | CLS ${au("cumulative-layout-shift")} | TBT ${au("total-blocking-time")}`);
     const f = j.loadingExperience?.metrics;
     scrie(f ? "   Date reale (CrUX): " + Object.entries(f).map(([k, v]) => `${k.replace("_MS", "").replace(/_/g, " ").toLowerCase()} ${v.category}`).join(", ") : "   Date reale (CrUX): inca insuficiente pentru acest domeniu (normal la un site nou)");
   }
   if (!alese.length) { scrie("PROBLEMA nu am gasit pagini de masurat in sitemap"); probleme++; }
   scrie("Valorile Lighthouse sunt simulate; nu sunt date reale ale utilizatorilor.");
-  return { probleme };
+  return { probleme, scoruri };
+}
+
+// Paginile din sitemap care nu apar in starea locala a trimiterilor (pagini noi de la ultima trimitere reusita)
+export function paginiNetrimise(urls, stare = STARE) {
+  const salvat = citesteJson(stare, {});
+  const vechi = salvat.v === 2 ? salvat.h : {};
+  return urls.filter((u) => !vechi[u]);
+}
+
+export function adaugaInIstoric(intrare, fisier = ISTORIC, max = 60) {
+  try {
+    const l = citesteJson(fisier, []);
+    l.push({ la: new Date().toISOString(), ...intrare });
+    mkdirSync(dirname(fisier), { recursive: true });
+    writeFileSync(fisier, JSON.stringify(l.slice(-max), null, 1));
+  } catch {}
 }
 
 if (import.meta.main) {
@@ -128,14 +148,24 @@ if (import.meta.main) {
   const tot = a.includes("--tot");
   let cod = 0;
   const { urls: urlsSm } = await adreseSitemap(baza);
-  if (tot || a.includes("--verifica")) { console.log("== Verificare site live: " + baza + " =="); const r = await verificaSite(baza); if (r.probleme) cod = 1; console.log(""); }
+  const ist = {};
+  if (a.includes("--noi")) {
+    const noi = paginiNetrimise(urlsSm);
+    console.log(`== Pagini noi netrimise inca la Bing: ${noi.length} (din ${urlsSm.length} in sitemap) ==`);
+    for (const u of noi.slice(0, 300)) console.log("  " + u);
+    if (noi.length > 300) console.log(`  ... si inca ${noi.length - 300}`);
+    if (!urlsSm.length) { console.log("PROBLEMA sitemap-ul nu se deschide."); process.exit(1); }
+    process.exit(0);
+  }
+  if (tot || a.includes("--verifica")) { console.log("== Verificare site live: " + baza + " =="); const r = await verificaSite(baza); if (r.probleme) cod = 1; ist.verifica = { probleme: r.probleme, pagini: r.urls.length }; console.log(""); }
   if (tot || a.includes("--trimite")) {
     console.log("== Trimitere la Bing si IndexNow ==");
     if (!urlsSm.length) { console.log("PROBLEMA sitemap-ul nu se deschide; nu trimit nimic. Publica site-ul intai."); cod = 1; }
-    else { const r = await trimiteIndexNow(baza, urlsSm); if (r.eroare) cod = 1; }
+    else { const r = await trimiteIndexNow(baza, urlsSm); if (r.eroare) cod = 1; ist.trimise = { nr: r.trimise, eroare: Boolean(r.eroare), pagini: (r.pagini ?? []).slice(0, 100) }; }
     console.log("\nGoogle: nu accepta trimitere automata pentru acest tip de site. Foloseste butoanele „Deschide Search Console” (sitemap si Inspectare URL).\n");
   }
-  if (tot || a.includes("--viteza")) { console.log("== Viteza (PageSpeed Insights, mobil) =="); const r = await masoaraViteza(baza, urlsSm); if (r.probleme) cod = 1; }
+  if (tot || a.includes("--viteza")) { console.log("== Viteza (PageSpeed Insights, mobil) =="); const r = await masoaraViteza(baza, urlsSm); if (r.probleme) cod = 1; ist.viteza = r.scoruri; }
   if (!tot && !["--verifica", "--trimite", "--viteza"].some((x) => a.includes(x))) { console.log("Foloseste: --verifica, --trimite, --viteza sau --tot"); cod = 1; }
+  if (Object.keys(ist).length) adaugaInIstoric(ist);
   process.exit(cod);
 }

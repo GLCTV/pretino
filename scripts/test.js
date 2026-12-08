@@ -120,7 +120,12 @@ ok(existsSync("CLAUDE.md") && existsSync("README.md") && existsSync("PROGRES.md"
 { const { readdirSync } = await import("node:fs");
   const SCR = "l.profitshare.ro/files_shared/lps/js/AZC/NI.js";
   const html = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? html(d + "/" + e.name) : e.name.endsWith(".html") ? [d + "/" + e.name] : []));
-  const pag = existsSync("dist") ? html("dist") : [];
+  const toatePag = existsSync("dist") ? html("dist") : [];
+  // paginile de redirect (oferte incheiate -> categoria lor, /oferte-incheiate/ -> acasa) nu au continut: nu intra in verificarile de pagina
+  const esteRedirect = (f) => /<meta http-equiv="refresh"/.test(readFileSync(f, "utf8"));
+  const pag = toatePag.filter((f) => !esteRedirect(f));
+  { const sm = existsSync("dist/sitemap.xml") ? readFileSync("dist/sitemap.xml", "utf8") : "", red = toatePag.filter(esteRedirect);
+    ok(red.every((f) => /noindex/.test(readFileSync(f, "utf8")) && !sm.includes(`${f.slice(4).replace(/index\.html$/, "")}</loc>`)), `redirect: paginile ofertelor incheiate (${red.length}) sunt noindex si nu apar in sitemap`); }
   ok(pag.length === 0 || pag.every((f) => readFileSync(f, "utf8").includes(SCR)), "profitshare: scriptul de linkuri automate e pe toate paginile generate");
   const idx = existsSync("dist/cauta-index.json") ? JSON.parse(readFileSync("dist/cauta-index.json", "utf8")) : null;
   ok(!idx || (idx.o.length > 0 && idx.o.every((o) => o.t && o.u && o.p > 0)), "cautare: indexul de oferte e valid");
@@ -128,7 +133,8 @@ ok(existsSync("CLAUDE.md") && existsSync("README.md") && existsSync("PROGRES.md"
   ok(!idx || idx.o.filter((o) => o.m === "evomag").every((o) => (1 - o.p / o.v) * 100 <= 45), "evoMAG: reducerile peste 45% nu sunt afisate (nu sunt considerate reale)");
   ok(pag.length === 0 || (pag.every((f) => /id="cautare"/.test(readFileSync(f, "utf8"))) && /noindex/.test(readFileSync("dist/cauta/index.html", "utf8")) && !/cauta\//.test(readFileSync("dist/sitemap.xml", "utf8"))), "cautare: casuta de cautare pe toate paginile; pagina /cauta/ noindex si fara sitemap");
   ok(pag.length === 0 || pag.every((f) => /\/stil\.css\?v=[0-9a-f]{8}"/.test(readFileSync(f, "utf8"))), "cache: stil.css si cauta.js au versiune in URL (browserul nu foloseste varianta veche)");
-  ok(!idx || (idx.k?.pcgarage?.cod === "GVYDBDQ9" && pag.length === 0 || /Cupon <b>GVYDBDQ9<\/b>/.test(readFileSync("dist/index.html", "utf8")) === idx.o.slice(0, 48).some((o) => o.m === "pcgarage")), "cupon PC Garage: codul e in index si pe cardurile PC Garage");
+  { const acasa = pag.length ? readFileSync("dist/index.html", "utf8") : ""; // pagina principala e personalizata: cuponul apare exact cand pe ea exista carduri PC Garage
+    ok(!idx || (idx.k?.pcgarage?.cod === "GVYDBDQ9" && (pag.length === 0 || /Cupon <b>GVYDBDQ9<\/b>/.test(acasa) === /data-m="pcgarage"/.test(acasa))), "cupon PC Garage: codul e in index si pe cardurile PC Garage"); }
   ok(pag.every((f) => !/emag\.ro/i.test(readFileSync(f, "utf8"))), "eMAG interzis (regula Profitshare): niciun link emag.ro in paginile generate"); }
 { // starea locala pentru program (tab-urile Acasa si Magazine)
   const { stareMagazin, rezumatActualizare } = await import("./lib/stare-locala.js");

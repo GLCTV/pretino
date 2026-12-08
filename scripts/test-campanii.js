@@ -89,7 +89,7 @@ export async function testeCampanii(ok) {
   mk(join(dir, "data"), { recursive: true });
   wf(join(dir, "data", "campanii-surse.json"), JSON.stringify({ limite: { maxPaginiListaPerSursa: 5, adancimeDescoperire: 0 }, magazine: { pcgarage: { activ: true } }, surse: [{ id: "e1", magazin: "pcgarage", url: "https://www.pcgarage.ro/oferte/laptopuri/", titlu: "Oferte", activ: true, origine: "manual" }] }));
   const tacut = () => {};
-  const rul = (o) => camp.ruleaza({ dir, mod: "complet", magazin: "pcgarage", pauzaMs: 0, log: tacut, ...o });
+  const rul = (o) => camp.ruleaza({ dir, mod: "complet", magazin: "pcgarage", pauzaMs: 0, log: tacut, azi: "2026-11-05", ...o }); // data fixa: campania din fisierul de proba e valabila pana pe 10 noiembrie
   const r1 = await rul({ fetchFn: fetchSim });
   const C = Object.values(JSON.parse(rf(join(dir, "data", "campanii.json"))));
   const PR = JSON.parse(rf(join(dir, "data", "produse-campanii.json")));

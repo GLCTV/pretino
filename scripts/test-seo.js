@@ -83,7 +83,7 @@ export function testeSeo(ok) {
     }
   }
   ok(rupte.size === 0, `seo: linkuri interne valide ${[...rupte].slice(0, 3).join(" ")}`);
-  const orfane = [...P.keys()].filter((c) => !gasite.has(c) && c !== "/cauta/"); // /cauta/ e pagina utilitara, deschisa prin formularul de cautare din antet
+  const orfane = [...P.keys()].filter((c) => !gasite.has(c) && c !== "/cauta/" && !/<meta http-equiv="refresh"/.test(P.get(c).html)); // paginile de redirect ale ofertelor incheiate nu sunt legate intentionat // /cauta/ e pagina utilitara, deschisa prin formularul de cautare din antet
   ok(orfane.length === 0, `seo: nicio pagina orfana (toate sunt accesibile prin linkuri HTML) ${orfane.slice(0, 3).join(" ")}`);
   const mag = [...P.keys()].filter((c) => /^\/magazin\/[^/]+\/$/.test(c));
   ok(mag.length > 0 && mag.filter((c) => !P.get(c).noindex).every((c) => home.html.includes(`href="${c}"`)), "seo: paginile magazinelor indexabile sunt legate din navigarea paginii principale (subsol)");
@@ -130,7 +130,9 @@ export function testeSeo(ok) {
   const indexMarci = JSON.parse(readFileSync("dist/cauta-index.json", "utf8")).o;
   ok(marci.length >= 3 && marci.every((c) => { const id = c.split("/")[2], l = indexMarci.filter((o) => o.b === id); return l.length >= 15 && sitemap.includes(`<loc>${SITE_URL}${c}</loc>`); }), `seo: paginile de brand au minimum 15 oferte si sunt in sitemap (${marci.length} marci)`);
   ok(marci.every((c) => { const id = c.split("/")[2], h = P.get(c).html; const titluri = [...h.matchAll(/<a class="titlu"[^>]*>([^<]*)</g)].map((x) => dec(x[1]).toLowerCase().replace(/[^a-z0-9+ -]/g, " ")); return titluri.length > 0 && titluri.every((t) => t.replace(/[- ]+/g, "").includes(id.replace(/-/g, ""))); }), "seo: ofertele de pe pagina unui brand contin numele brandului in titlu");
-  ok(!/oferte relevante acum/i.test(P.get("/ghiduri/cum-verifici-o-reducere-reala/").html) && /Oferte relevante acum/.test(P.get("/ghiduri/produse-resigilate-si-refurbished/").html) === ec(P.get("/ghiduri/produse-resigilate-si-refurbished/").html).length > 0, "seo: ofertele relevante apar in ghid doar cand exista in catalog");
+  const ecInline = (h) => ec((h.match(/<div class="ghid-inline">[\s\S]*?<\/div><\/section>/) ?? [""])[0]); // primele oferte (max. 3) apar in interiorul ghidului; sectiunea de la final doar cu restul
+  { const h = P.get("/ghiduri/produse-resigilate-si-refurbished/").html;
+    ok(!/oferte relevante acum/i.test(P.get("/ghiduri/cum-verifici-o-reducere-reala/").html) && /Oferte relevante acum/.test(h) === ec(h).length > ecInline(h).length, "seo: ofertele relevante apar in ghid doar cand exista in catalog"); }
   // UX: linie de actualizare compacta, butoane cu numele magazinului, tinte tactile, filtre active, comparare, stari goale
   const cs = readFileSync("public/cauta.js", "utf8"), css = readFileSync("src/stil.css", "utf8");
   ok(/<details class="actualizat info-pret">/.test(home.html) && /<time datetime=/.test(home.html), "ux: linia „Prețuri actualizate” este compactă (detalii la cerere), cu <time>");
@@ -171,6 +173,6 @@ export function testeSeo(ok) {
     ok(!/<script[^>]*ghid\.js/.test(h) || existsSync("dist/ghid.js"), `seo: ${c} incarca ghid.js existent`);
   }
   ok(/data-calc/.test(P.get("/ghiduri/cum-verifici-o-reducere-reala/").html), "seo: ghidul despre reduceri are calculator");
-  ok(ghiduri.filter((c) => /class="ghid-inline"/.test(P.get(c).html)).every((c) => ec(P.get(c).html).length >= 3), "seo: ofertele din interiorul ghidurilor sunt carduri reale din catalog");
+  ok(ghiduri.filter((c) => /class="ghid-inline"/.test(P.get(c).html)).every((c) => { const n = ecInline(P.get(c).html).length; return n >= 1 && n <= 3; }), "seo: ofertele din interiorul ghidurilor sunt carduri reale din catalog (1-3)");
   ok(home.html.includes('id="f-nou"') && /f-nou/.test(readFileSync("public/cauta.js", "utf8")), "seo: filtrul „Doar produse noi” este prezent in HTML si in cauta.js");
 }

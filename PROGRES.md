@@ -401,3 +401,8 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - PC Garage: o ofertă care lipsește dintr-o singură citire rămâne până la următoarea citire și dispare doar dacă lipsește la două citiri la rând (se numără citirile, nu rulările); ofertele citite fără reducere reală dispar imediat (`pastreazaLaPrimaLipsa` în `scripts/lib/stare-locala.js`, stare `.pretino-local/campanii-lipsa.json`).
 - Pagina de produs nu mai afișează data actualizării prețurilor (rămâne pe paginile de listă); nota „Prețul se poate schimba…” rămâne.
 - Verificat: `bun scripts/test.js` (teste noi pentru amprentă, migrare v2, păstrarea la prima lipsă), captură pagina de produs.
+
+## 2026-12-09 – v1.90: reparat testul „nicio pagină orfană” (/oferte/laptopuri-reducere-30/)
+- Cauză: pe paginile-hub (/oferte/, /magazine/, /branduri/, /top-oferte/, /cadouri/) un rând (`raft()`) nu afișa produse deja arătate mai sus pe pagină; când toate produsele unei liste apăreau deja (ex. „Laptopuri cu reducere de peste 30%” după „Laptopuri de gaming”), rândul dispărea cu tot cu link → pagina rămânea fără niciun link (orfană), în funcție de catalogul zilei.
+- Reparație: dacă nu rămân produse noi, rândul le refolosește pe cele deja văzute; dacă lista n-are deloc poze, rămâne un link text. Fiecare listă are acum mereu link din hub.
+- Verificat: build cu catalogul de pe main (9.750 oferte): toate cele 78 de pagini /oferte/… sunt legate din /oferte/; `bun scripts/test.js`.

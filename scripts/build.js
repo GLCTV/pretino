@@ -377,8 +377,10 @@ const alegeRaft = (lista, n, vazute) => {
   return r;
 };
 const raft = (titlu, cale, lista, { nivel = 2, eticheta = "", n = RAFT_N, vazute = new Set() } = {}) => {
-  const l = alegeRaft(lista, n, vazute);
-  if (!l.length) return "";
+  // dacă toate produsele listei au apărut deja mai sus pe pagină, rândul le refolosește (altfel lista ar rămâne fără link = pagină orfană)
+  let l = alegeRaft(lista, n, vazute);
+  if (!l.length) l = alegeRaft(lista, n, new Set());
+  if (!l.length) return lista.length ? `<p class="legaturi"><a class="mare" href="${cale}">${esc(titlu)} (${lista.length.toLocaleString("ro-RO")} oferte)</a></p>` : "";
   const mx = Math.max(...lista.map(reducere)), h = `h${nivel}`;
   return `<section class="rand raft" aria-label="${esc(titlu)}"><div class="rand-cap"><${h} class="raft-tit"><a href="${cale}">${esc(titlu)}</a><small><span class="raft-nr">${lista.length.toLocaleString("ro-RO")} ${lista.length === 1 ? "ofertă" : "oferte"}</span>${mx > 0 ? `<span class="raft-max">până la -${mx}%</span>` : ""}${eticheta ? `<span class="raft-et">${esc(eticheta)}</span>` : ""}</small></${h}><span class="raft-dr"><span class="car-nav"><button type="button" class="car-b" data-dir="-1" aria-label="Înapoi">‹</button><button type="button" class="car-b" data-dir="1" aria-label="Înainte">›</button></span><a class="rand-tot" href="${cale}">Vezi toate →</a></span></div><div class="rand-sir" data-carusel>${l.map(mini).join("")}<a class="raft-tot" href="${cale}"><span class="raft-tot-n">${lista.length.toLocaleString("ro-RO")}</span><span>oferte în listă</span><b>Vezi toate →</b></a></div></section>`;
 };

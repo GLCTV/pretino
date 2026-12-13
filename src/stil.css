@@ -1144,3 +1144,4 @@ footer{content-visibility:auto;contain-intrinsic-size:auto 520px}
 @keyframes toast-out{to{opacity:0;transform:translate(-50%,12px)}}
 @media(prefers-reduced-motion:reduce){.toast-fav,.toast-fav.iese{animation:none}}
 body:has(.bara-cumpara) .toast-fav{bottom:calc(92px + env(safe-area-inset-bottom))}
+.zi-info .cupon{margin:2px 0 10px;max-width:340px}

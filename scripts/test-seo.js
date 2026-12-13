@@ -47,13 +47,14 @@ export function testeSeo(ok) {
   let totalOk = true, linkOk = true, depasit = false, detalii = "";
   for (const b of baze) {
     const d = JSON.parse(dec(m1(P.get(b).html, /data-lista='([^']*)'/)));
-    const n = Math.max(1, Math.ceil(d.total / PE_PAGINA)), ids = [];
+    const prim = d.prim ?? PE_PAGINA, n = d.total <= prim ? 1 : 1 + Math.ceil((d.total - prim) / PE_PAGINA), ids = [];
     for (let p = 1; p <= n; p++) {
       const c = p === 1 ? b : `${b}pagina-${p}/`, v = P.get(c);
       if (!v) { totalOk = false; detalii = `lipseste ${c}`; break; }
       const idp = [...v.html.slice(v.html.indexOf('id="lista"')).matchAll(/class="fav" type="button" data-id="([^"]*)"/g)].map((x) => x[1]);
       ids.push(...idp);
-      if (idp.length > PE_PAGINA || (p < n && idp.length !== PE_PAGINA)) { totalOk = false; detalii = `${c} are ${idp.length} produse`; }
+      const asteptat = p === 1 ? prim : PE_PAGINA;
+      if (idp.length > asteptat || (p < n && idp.length !== asteptat)) { totalOk = false; detalii = `${c} are ${idp.length} produse`; }
       if (p < n && !v.html.includes(`<a rel="next" href="${b}pagina-${p + 1}/"`)) { linkOk = false; detalii = `${c} fara link catre pagina ${p + 1}`; }
       if (p > 1 && !v.html.includes(`<a rel="prev" href="${p === 2 ? b : `${b}pagina-${p - 1}/`}"`)) { linkOk = false; detalii = `${c} fara link inapoi`; }
       if (v.canon !== SITE_URL + c) { linkOk = false; detalii = `${c} canonical gresit`; }

@@ -96,6 +96,11 @@ ok(i.x.length === 2 && i.x[1].p === 8, "istoric: preț schimbat adaugă intrare"
     ok(rez.oferta?.categorie === "electronice", "gsmnet: categorie implicita electronice cand textul din feed nu se potriveste");
     ok(!tp.dinRand({ product_title: "Telefon X Resigilat", category: "Cuvant necunoscut", availability: "in_stock", sale_price: "40", old_price: "80", product_url: "https://www.gsmnet.ro/x2", marketer_link: "https://event.2performant.com/x2" }, mg).oferta?.categorie, "gsmnet: resigilat/refurbished nu primeste categorie implicita (nu intra pe site)");
     ok(tp.dinRand({ product_title: "Sandale Y", category: "Altceva", availability: "in_stock", sale_price: "100", old_price: "200", product_url: "https://www.otter.ro/y", marketer_link: "https://event.2performant.com/y" }, mg).oferta?.categorie === "moda", "otter: categorie implicita moda");
+    { // iFragrance (2026-12-13): parfumuri, toate in Moda; quicklink cu unique-ul campaniei cand feed-ul nu da link afiliat
+      const rf = tp.dinRand({ product_title: "Dior Sauvage Apa de Parfum 100ml", category: "Parfumuri barbati", availability: "in_stock", sale_price: "450", old_price: "600", product_url: "https://www.ifragrance.com/dior-sauvage" }, mg, "647099a0b");
+      ok(rf.oferta?.magazin === "ifragrance" && rf.oferta.categorie === "moda" && rf.oferta.afiliat && /unique=792af72f7/.test(rf.oferta.url) && /redirect_to=https%3A%2F%2Fwww\.ifragrance\.com/.test(rf.oferta.url), "ifragrance: oferta in Moda (\"apa de parfum\" nu ajunge la casa/gradina), link quicklink cu campania iFragrance");
+      ok(mg.find((x) => x.id === "ifragrance")?.feedPropriu === true, "ifragrance: feed propriu (PRETINO_TWOPERF_FEED_IFRAGRANCE)");
+    }
   }
 }
 ok(existsSync("CLAUDE.md") && existsSync("README.md") && existsSync("PROGRES.md"), "CLAUDE.md, README.md, PROGRES.md există");

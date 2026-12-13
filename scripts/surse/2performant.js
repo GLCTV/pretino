@@ -25,7 +25,8 @@ export function dinRand(x, magazine, affCode) {
   if (!pret || !url || !titlu) return { omis: "date incomplete" };
   const img = pick(x, "image_urls", "image_url", "image", "product_pic", "images").split(/[,|\s]+/)[0];
   const catText = [pick(x, "category", "category_name"), pick(x, "subcategories", "subcategory")].join(" ");
-  let categorie = mapCategorie(catText);
+  let categorie = m.categorieFixa && !RESIGILAT.test(`${titlu} ${catText}`) ? m.categorieFixa : mapCategorie(catText);
+  // categorieFixa (ex. iFragrance = parfumuri -> moda): toate produsele magazinului intr-o singura categorie ("apa de parfum" ar fi prinsa altfel de alte reguli)
   // magazin specializat (ex. GSMnet = telefoane/accesorii, Otter = incaltaminte): categoria implicita daca textul din feed nu se potriveste, dar niciodata pentru produse resigilate/refurbished
   if (!categorie && m.categorieImplicita && !RESIGILAT.test(`${titlu} ${catText}`)) categorie = m.categorieImplicita;
   return { oferta: { id: idOferta("2p", link || url), sursa: "2performant", titlu, categorie, magazin: m.id, pret, ...(vechi && vechi > pret ? { pretVechi: vechi } : {}), url, afiliat: Boolean(aff), ...(img ? { imagine: img } : {}) } };

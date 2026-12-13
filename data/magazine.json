@@ -163,5 +163,20 @@
     "nota": "2Performant, aprobat 2026-11-16 (feed Pretino Otter = Produse Otter, ~4.100 produse). Comision 5% la produse reduse.",
     "categorieImplicita": "moda",
     "feedPropriu": true
+  },
+  {
+    "id": "ifragrance",
+    "nume": "iFragrance",
+    "domeniu": "ifragrance.com",
+    "activ": true,
+    "sursa": "2performant",
+    "afiliere": {
+      "retea": "2performant",
+      "unique": "792af72f7"
+    },
+    "reducereMaxProcent": 70,
+    "nota": "2Performant, invitat si aprobat 2026-12-13 (quicklink primit). Parfumuri: toate produsele in categoria Moda.",
+    "categorieFixa": "moda",
+    "feedPropriu": true
   }
 ]

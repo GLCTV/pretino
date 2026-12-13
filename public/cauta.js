@@ -342,7 +342,7 @@
     var u = function () { el.classList.toggle("poate-st", el.scrollLeft > 4); el.classList.toggle("poate-dr", el.scrollLeft + el.clientWidth < el.scrollWidth - 4); };
     el.addEventListener("scroll", u, { passive: true }); addEventListener("resize", u); u();
   });
-  if (window.matchMedia && matchMedia("(max-width: 760px)").matches) { var dd = document.querySelector(".descopera details"); if (dd) dd.removeAttribute("open"); }
+
   var sus = document.createElement("button");
   sus.type = "button"; sus.className = "sus"; sus.hidden = true; sus.setAttribute("aria-label", "Înapoi sus"); sus.innerHTML = svg('<path d="M6 14.500 12 8.500l6 6"/>');
   sus.addEventListener("click", function () { var redus = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; window.scrollTo({ top: 0, behavior: redus ? "auto" : "smooth" }); });

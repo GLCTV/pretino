@@ -141,7 +141,7 @@ export function testeSeo(ok) {
   ok(/class="fav"[^>]*data-p="[\d.]+"/.test(home.html) && /\.fav\{[^}]*width:40px;height:40px/.test(css), "ux: inima de favorite are preț (pentru alerta de scădere) și țintă tactilă de 40px");
   ok(/<option value="red">Reducere mare<\/option>/.test(home.html) && !/descrescătoare/.test(home.html), "ux: etichetele de sortare sunt scurte");
   ok(/id="active"/.test(home.html) && /id="cnt-filtre"/.test(home.html) && /id="aplica"/.test(home.html), "ux: filtre active, contor pe „Filtre” și buton „Vezi N oferte” în panou");
-  ok(/<nav class="descopera"[^>]*><details open>/.test(home.html), "ux: blocul Descoperă este pliabil");
+  ok(/<nav class="descopera d-acasa"[^>]*><h2 class="d-cap">/.test(home.html) && (home.html.match(/class="d-card"/g) ?? []).length >= 3, "ux: blocul Descoperă are carduri cu titlu (nu o listă lungă de butoane)");
   ok(/prefers-color-scheme: light/.test(home.html) && /name="color-scheme"/.test(home.html), "ux: tema respectă setarea sistemului când nu există alegere");
   ok(/dupaRelevanta/.test(cs) && /rel: function/.test(cs) && /pretino-fav-pret/.test(cs) && /data-cmp/.test(cs) && /class="sus"|"sus"/.test(cs) && /poate-dr/.test(cs), "ux: relevanță la căutare, preț la salvare, comparare, „Înapoi sus” și indicii de derulare există în cauta.js");
   ok(/Încearcă: /.test(cs) && /Nu ai salvat nicio ofertă/.test(cs) && /Nicio ofertă cu filtrele alese/.test(cs), "ux: stări goale utile (căutare, favorite, filtre)");

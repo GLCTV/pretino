@@ -348,13 +348,27 @@ const tipPublicat = (cat, sub, tip) => subPublicata(cat, sub) && sortate.filter(
 // acces compact din prima pagina spre categoriile comerciale principale (numai paginile care exista)
 const ACCES_HOME = [["electronice/laptopuri", "Laptopuri la ofertă"], ["electronice/componente", "Componente PC la ofertă"], ["electronice/monitoare-tv/monitoare", "Monitoare la ofertă"], ["electronice/periferice", "Periferice la reducere"]];
 const existaAcces = (c) => { const [cat, sub, tip] = c.split("/"); return tip ? tipPublicat(cat, sub, tip) : subPublicata(cat, sub); };
-// ---- blocul „Descopera”: legaturi interne catre ghiduri, topuri si marci (home si categorii) ----
+// ---- blocurile „Descopera” (legaturi interne): carduri premium cu titlu + iconita, cateva legaturi si „Vezi toate” ----
+// l = linkuri HTML; cele cu class="mare" devin butonul de jos al cardului
+const dCard = (titlu, ic, l, max = 6) => {
+  if (!l.length) return "";
+  const tot = l.filter((x) => /class="mare"/.test(x)).map((x) => x.replace(/<a class="mare"/, '<a class="d-tot"'));
+  const rest = l.filter((x) => !/class="mare"/.test(x)).slice(0, max);
+  return `<section class="d-card"><h3 class="d-tit"><span class="d-ic">${icoana(ic)}</span>${esc(titlu)}</h3>${rest.length ? `<ul>${rest.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}${tot.join("")}</section>`;
+};
+const dBloc = (titlu, carduri, cls = "") => { const c = carduri.filter(Boolean); return c.length ? `<nav class="descopera${cls}${c.length === 1 ? " d-unu" : ""}" aria-label="${esc(titlu)}"><h2 class="d-cap">${esc(titlu)}</h2><div class="d-grid">${c.join("")}</div></nav>` : ""; };
 const linkuriDescopera = (cat = null) => {
   const g = GHIDURI.filter((x) => !cat || x.cat === cat || !x.cat);
   const t = cat ? [topDe(cat), ...topuri.filter((x) => x.cat.slug === cat && x.sub)].filter(Boolean).slice(0, 4) : topuri.filter((x) => !x.sub).slice(0, 5);
   const m = marciPagina.slice(0, cat ? 0 : 8);
-  const grup = (eticheta, l) => (l.length ? `<span class="d-grup"><b>${eticheta}</b>${l.join("")}</span>` : "");
-  return `<nav class="descopera" aria-label="Descoperă"><details open><summary>Descoperă mai mult</summary>${cat ? "" : grup("Campanii:", [...(BF_PROMO ? [`<a class="mare" href="/black-friday/">Black Friday 2026</a>`, `<a href="/cyber-monday/">Cyber Monday</a>`] : []), `<a${BF_PROMO ? "" : ' class="mare"'} href="/cadouri/">Cadouri de Crăciun</a>`, `<a href="/preturi-scazute-azi/">Prețuri scăzute azi</a>`])}${cat ? "" : grup("Descoperă oferte:", ACCES_HOME.filter(([c]) => existaAcces(c)).map(([c, n]) => `<a href="/categorie/${c}/">${esc(n)}</a>`).concat(magCuOferte.some((m) => magIndexabil(m.id)) ? [`<a class="mare" href="/magazine/">Magazine cu oferte</a>`] : []))}${grup("Top economii:", t.map((x) => `<a${x.sub || !cat ? "" : ' class="mare"'} href="${x.cale}">${esc(x.sub ? x.nume : cat ? "Toată categoria" : x.cat.nume)}</a>`))}${grup("Ghiduri:", g.slice(0, 3).map((x) => `<a href="/ghiduri/${x.slug}/">${esc(x.titlu)}</a>`).concat([`<a class="mare" href="/ghiduri/">Toate ghidurile</a>`]))}${grup("Branduri:", m.map((x) => `<a href="/brand/${x.id}/">${esc(x.nume)}</a>`).concat(m.length ? [`<a class="mare" href="/branduri/">Toate brandurile</a>`] : []))}</details></nav>`;
+  const campanii = cat ? [] : [...(BF_PROMO ? [`<a href="/black-friday/">Black Friday 2026</a>`, `<a href="/cyber-monday/">Cyber Monday</a>`] : []), `<a href="/cadouri/">Cadouri de Crăciun</a>`, `<a href="/preturi-scazute-azi/">Prețuri scăzute azi</a>`, ...ACCES_HOME.filter(([c]) => existaAcces(c) && !/laptopuri|componente/.test(c)).map(([c, n]) => `<a href="/categorie/${c}/">${esc(n)}</a>`), ...(magCuOferte.some((x) => magIndexabil(x.id)) ? [`<a class="mare" href="/magazine/">Magazine cu oferte</a>`] : [])];
+  const top = t.map((x) => `<a href="${x.cale}">${esc(x.sub ? x.nume : cat ? "Toată categoria" : x.cat.nume)}</a>`).concat(!cat && topuri.length ? [`<a class="mare" href="/top-oferte/">Toate topurile</a>`] : []);
+  return dBloc("Descoperă mai mult", [
+    dCard("Campanii și liste", "cadou", campanii, 5),
+    dCard("Top economii", "procent", top, 5),
+    dCard("Ghiduri de cumpărare", "carte", g.slice(0, 3).map((x) => `<a href="/ghiduri/${x.slug}/">${esc(x.titlu)}</a>`).concat([`<a class="mare" href="/ghiduri/">Toate ghidurile</a>`]), 3),
+    dCard("Branduri populare", "bifa", m.slice(0, 6).map((x) => `<a href="/brand/${x.id}/">${esc(x.nume)}</a>`).concat(m.length ? [`<a class="mare" href="/branduri/">Toate brandurile</a>`] : []), 6),
+  ], cat ? "" : " d-acasa");
 };
 const dataRo = (iso) => new Date(iso).toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const migajeHtml = (items) => `<nav class="migaje" aria-label="Navigare">${items.map((x, i) => (i < items.length - 1 ? `<a href="${x.cale}">${esc(x.nume)}</a><span aria-hidden="true">/</span>` : `<span id="migaja-curenta">${esc(x.nume)}</span>`)).join("")}</nav>`;
@@ -429,8 +443,11 @@ const inrudite = (catSlug, subId = null) => {
   const at = ATERIZARI.filter((a) => a.cat?.slug === catSlug && (!subId || !a.sub || a.sub.id === subId)).slice(0, 10);
   const frati = subcategoriiDe(catSlug).filter((x) => x.id !== subId && sortate.filter((o) => o.categorie === catSlug && o.sub === x.id).length >= MIN_SUB_PAGINA);
   const alte = categorii.filter((c) => c.slug !== catSlug && sortate.some((o) => o.categorie === c.slug));
-  const grup = (e, l) => (l.length ? `<span class="d-grup"><b>${e}</b>${l.join("")}</span>` : "");
-  return `<nav class="descopera inrudite" aria-label="Categorii înrudite"><details open><summary>Căutări populare și categorii înrudite</summary>${grup("Căutări populare:", at.map((a) => `<a href="${a.cale}">${esc(a.nume)}</a>`))}${grup(subId ? "Din aceeași categorie:" : "Subcategorii:", frati.map((x) => `<a href="/categorie/${catSlug}/${x.id}/">${esc(x.nume)}</a>`))}${grup("Alte categorii:", alte.map((c) => `<a href="/categorie/${c.slug}/">${esc(c.nume)}</a>`))}</details></nav>`;
+  return dBloc("Căutări populare și categorii înrudite", [
+    dCard("Căutări populare", "cauta", at.map((a) => `<a href="${a.cale}">${esc(a.nume)}</a>`), 6),
+    dCard(subId ? "Din aceeași categorie" : "Subcategorii", catSlug, frati.map((x) => `<a href="/categorie/${catSlug}/${x.id}/">${esc(x.nume)}</a>`), 8),
+    dCard("Alte categorii", "cos", alte.map((c) => `<a href="/categorie/${c.slug}/">${esc(c.nume)}</a>`), 8),
+  ], " inrudite");
 };
 const faqLista = (nume, l) => {
   if (l.length < 5) return { html: "", schema: [] };
@@ -469,10 +486,10 @@ for (const c of categorii) {
     const faqS = faqLista(jos(s.nume), s.lista);
     // tipuri de produs cu pagina proprie (doar cu inventar suficient); pagina subcategoriei ramane directorul cu toate ofertele
     const tipuri = tipuriDe(c.slug, s.id).map((t) => ({ ...t, lista: s.lista.filter((o) => o.tip === t.id) })).filter((t) => t.lista.length >= MIN_TIP_PAGINA);
-    const extraTipuri = tipuri.length ? `<nav class="descopera" aria-label="Tipuri de produse"><details open><summary>Alege tipul de produs</summary><span class="d-grup"><b>Tipuri:</b>${tipuri.map((t) => `<a href="${caleS}${t.id}/">${esc(t.nume)} la ofertă</a>`).join("")}</span></details></nav>` : "";
+    const extraTipuri = tipuri.length ? dBloc("Alege tipul de produs", [dCard("Tipuri de produse", c.slug, tipuri.map((t) => `<a href="${caleS}${t.id}/">${esc(t.nume)} la ofertă</a>`), 99)]) : "";
     const metaSubFinal = (p) => (c.slug === "electronice" && s.id === "componente" && tipuri.length ? { ...metaSub(c, s, nrMag(s.lista), p), ...metaComponente(tipuri, p), migaja: s.nume } : { ...metaSub(c, s, nrMag(s.lista), p, numeSubDeMaiMulteOri.has(s.nume)), migaja: s.nume });
     pagini.push(...listare({ mod: "categorie", meta: metaSubFinal, cale: caleS, catSlug: c.slug, subId: s.id, lista: s.lista, ilustr: `scena-sub:${c.slug}:${s.id}`, migaje: [{ nume: "Acasă", cale: "/" }, { nume: c.nume, cale }], chips: chipuriSub, extra: extraTipuri, dupa: faqS.html + inrudite(c.slug, s.id) + textOferte(jos(s.nume), s.lista), schemaExtra: faqS.schema }));
-    const ghidTip = (id) => { const slug = TIP_GHID[id]; const g = slug && GHIDURI.find((x) => x.slug === slug); return g ? `<nav class="descopera" aria-label="Ghid"><details open><summary>Ghid de cumpărare</summary><span class="d-grup"><a href="/ghiduri/${g.slug}/">${esc(g.titlu)}</a></span></details></nav>` : ""; };
+    const ghidTip = (id) => { const slug = TIP_GHID[id]; const g = slug && GHIDURI.find((x) => x.slug === slug); return g ? dBloc("Ghid de cumpărare", [dCard("Ghid de cumpărare", "carte", [`<a href="/ghiduri/${g.slug}/">${esc(g.titlu)}</a>`])]) : ""; };
     for (const t of tipuri) {
       const caleT = `${caleS}${t.id}/`;
       tipPagini.push(caleT);
@@ -490,7 +507,7 @@ for (const m of magazine) {
   const brM = marciPagina.map((b) => ({ ...b, n: l.filter((o) => o.marca?.id === b.id).length })).filter((b) => b.n >= 3).sort((a, b) => b.n - a.n).slice(0, 6);
   const legM = [...subM.sort((a, b) => b.n - a.n).slice(0, 6).map((x) => `<a href="${x.cale}">${esc(x.nume)} la ofertă</a>`), ...brM.map((b) => `<a href="/brand/${b.id}/">Oferte ${esc(b.nume)}</a>`)];
   const cuponM = m.cupon ? `<section class="cupon-info" id="cod-reducere"><h2>Cod de reducere ${esc(m.nume)}: cum îl folosești</h2><p>Codul afișat pe cardurile ${esc(m.nume)} este <b>${esc(m.cupon.cod)}</b> (${esc(m.cupon.text)}). Se introduce în coș, la finalizarea comenzii; prețul afișat în Pretino nu îl include.</p><p>Codul este disponibil de verificat în coș: ${esc(m.nume)} stabilește produsele eligibile, excluderile și dacă se poate cumula cu alte reduceri, așa că verifică în coș dacă se aplică produsului tău. Pretino nu garantează aplicarea lui la toate produsele. Putem primi un comision pentru comenzile făcute cu acest cod; prețul pentru tine nu se schimbă.</p></section>` : "";
-  const dupaM = `${legM.length ? `<nav class="descopera" aria-label="Categorii și branduri"><details open><summary>Ce găsești la ${esc(m.nume)}</summary><span class="d-grup">${legM.join("")}</span></details></nav>` : ""}${cuponM}`;
+  const dupaM = `${legM.length ? dBloc(`Ce găsești la ${m.nume}`, [dCard("Categorii și branduri", "magazin", legM, 99)]) : ""}${cuponM}`;
   pagini.push(...listare({ mod: "magazin", meta: (p) => ({ ...metaMagazin(m, l.length, p), migaja: m.nume }), cale: `/magazin/${m.id}/`, magId: m.id, lista: l, indexabil: magIndexabil(m.id), migaje: [{ nume: "Acasă", cale: "/" }], dupa: dupaM }));
 }
 
@@ -638,7 +655,7 @@ PAG_CADOU.push({ cale: "/cadouri/pentru-gameri/", nume: "Cadouri pentru gameri �
 PAG_CADOU.push({ cale: "/cadouri/pentru-copii/", nume: "Cadouri pentru copii la reducere – jucării și idei", h1: "Cadouri pentru copii", lista: sortate.filter((o) => areImg(o) && !EXCL_CADOU.test(o.titlu) && (o.categorie === "copii" || /juc[aă]ri|lego|pentru copii|copii\b|bebe/i.test(o.titlu))), intro: "Cadouri pentru copii la reducere, de Moș Nicolae și de Crăciun: jucării, jocuri, articole pentru școală și gadgeturi potrivite pentru cei mici." });
 const cadouriOk = PAG_CADOU.filter((x) => x.lista.length >= 8);
 const faqCadou = [{ q: "Până când comand cadourile de Crăciun ca să ajungă la timp?", a: "Majoritatea magazinelor livrează în 1–3 zile lucrătoare, dar în decembrie curierii au întârzieri. Comandă până în jur de 15–18 decembrie și verifică termenul afișat în magazin." }, { q: "Pot returna un cadou?", a: "Pentru cumpărăturile online ai, în general, 14 zile pentru retur. Multe magazine prelungesc perioada de retur în sezonul sărbătorilor; verifică politica magazinului înainte de comandă." }];
-for (const x of cadouriOk) colectie({ ...x, faq: faqCadou, legaturi: `<nav class="descopera inrudite" aria-label="Alte idei de cadouri"><details open><summary>Alte idei de cadouri</summary><span class="d-grup">${cadouriOk.filter((y) => y !== x).map((y) => `<a href="${y.cale}">${esc(y.h1)}</a>`).join("")}<a class="mare" href="/cadouri/">Toate ideile de cadouri</a></span></details></nav>` });
+for (const x of cadouriOk) colectie({ ...x, faq: faqCadou, legaturi: dBloc("Alte idei de cadouri", [dCard("Idei de cadouri", "cadou", cadouriOk.filter((y) => y !== x).map((y) => `<a href="${y.cale}">${esc(y.h1)}</a>`).concat([`<a class="mare" href="/cadouri/">Toate ideile de cadouri</a>`]), 99)], " inrudite") });
 if (cadouriOk.length) paginaEd({ cale: "/cadouri/", titlu: `Idei de cadouri la reducere – Crăciun 2026 | ${BRAND}`, descriere: "Idei de cadouri la reducere pentru Crăciun și Moș Nicolae: pe buget (sub 100, 200, 500 lei), pentru gameri și pentru copii, din ofertele actuale ale magazinelor din România.", migaje: [{ nume: "Acasă", cale: "/" }, { nume: "Cadouri", cale: "/cadouri/" }],
   corp: `<h1>Idei de cadouri la reducere</h1><p class="intro">Liste de cadouri construite din ofertele actuale: alege bugetul sau persoana și vezi produsele cu reducere. Se actualizează la fiecare verificare a prețurilor.</p>${cuprins(cadouriOk.map((x, i) => [`r${i}`, x.h1.replace(/^Cadouri (de Crăciun )?/, "").replace(/^./, (c) => c.toUpperCase()), x.lista.length]))}<div class="rafturi">${((v) => cadouriOk.map((x, i) => `<div id="r${i}" class="raft-anc">${raft(x.h1, x.cale, x.lista, { vazute: v })}</div>`).join(""))(new Set())}</div>` });
 const cmLista = sortate.filter((o) => o.categorie === "electronice" && !EXCL_CADOU.test(o.titlu) && o.pret >= 50);
@@ -665,7 +682,7 @@ for (const a of ATERIZARI) {
     corp: `<h1>${esc(a.nume)} la reducere</h1><p class="intro">Am adunat ${l.length} oferte la ${esc(a.nume.toLowerCase())} din ${mags.map(esc).join(", ")}${a.tip === "pret" ? `, toate cu prețul de cel mult ${lei(a.prag)}` : a.tip === "reducere" ? ", toate cu cel puțin 30% sub prețul de referință" : ""}. Le-am ordonat după reducere; prețul final îl verifici în magazin.</p>
 ${actualizatText ? `<p class="actualizat">${esc(actualizatText)}</p>` : ""}<p class="stat-linie"><b>${l.length}</b> oferte · de la <b>${lei(ief)}</b> · reducere medie <b>${medie}%</b> · cea mai mare economie <b>${lei(ec(sortEc(l)[0]))}</b></p>
 ${gridCards(l.slice(0, 48))}<p class="legaturi"><a class="mare" href="${caleLista}">Vezi toate ofertele${a.sub ? ` la ${esc(jos(a.sub.nume))}` : a.cat ? ` la ${esc(jos(a.cat.nume))}` : ""}, cu filtre</a></p>
-${fq.html}${surori.length ? `<nav class="descopera inrudite" aria-label="Căutări înrudite"><details open><summary>Căutări înrudite</summary><span class="d-grup">${surori.map((x) => `<a href="${x.cale}">${esc(x.nume)}</a>`).join("")}<a class="mare" href="/oferte/">Toate căutările populare</a></span></details></nav>` : ""}` });
+${fq.html}${surori.length ? dBloc("Căutări înrudite", [dCard("Căutări înrudite", "cauta", surori.map((x) => `<a href="${x.cale}">${esc(x.nume)}</a>`).concat([`<a class="mare" href="/oferte/">Toate căutările populare</a>`]), 99)], " inrudite") : ""}` });
 }
 if (ATERIZARI.length) paginaEd({ cale: "/oferte/", titlu: `Căutări populare – oferte pe preț, marcă și tip | ${BRAND}`, descriere: "Cele mai căutate tipuri de oferte: produse sub un anumit preț, pe mărci, cu reduceri mari sau după specificații (diagonală, Hz, serie). Toate din catalogul actual Pretino.", migaje: [{ nume: "Acasă", cale: "/" }, { nume: "Căutări populare", cale: "/oferte/" }],
   corp: `<h1>Căutări populare</h1><p class="intro">Liste gata făcute cu ofertele cele mai căutate. Le actualizăm automat din catalog; apar doar când avem suficiente oferte.</p>${((g) => cuprins(g.map((x) => [`c-${x.c.slug}`, x.c.nume, null])) + g.map((x) => `<section id="c-${x.c.slug}" class="raft-grup" data-cat="${x.c.slug}"><h2 class="raft-grup-tit"><span class="cat-ic">${icoana(x.c.slug)}</span>${esc(x.c.nume)}</h2>${x.l.map((a) => raft(a.nume, a.cale, a.lista, { nivel: 3, n: 8, vazute: VZ_OF })).join("")}</section>`).join(""))(categorii.map((c) => ({ c, l: ATERIZARI.filter((a) => a.cat?.slug === c.slug) })).filter((x) => x.l.length))}` });

@@ -417,3 +417,7 @@ Cerut de Laur: „fă-le pe toate și pune-le pe main” (viteză pe telefon, c�
 - **Animații:** poza din card „zboară” în pagina produsului (View Transitions, `view-transition-name: poza-produs`). Mesaj discret „X oferte salvate s-au ieftinit – Vezi” (o dată pe vizită).
 - Verificat: `bun scripts/test.js` (toate), capturi desktop + telefon (Playwright; pozele magazinelor nu se încarcă în cloud – blocate de rețea, nu de site).
 - Rămâne la Laur: Actualizează programul → PUBLICĂ LIVE. Backup Drive nerefăcut (fără shell pe PC în sesiune).
+
+## 2026-12-14 – v1.93: fără pagini orfane pe paginile-hub
+- Cauză: în `raft()` (paginile /oferte/, /magazine/, /branduri/, /top-oferte/, /cadouri/) un rând dispărea cu tot cu link când toate produsele lui apăruseră deja mai sus pe pagină → pagina listei rămânea orfană (ex. /oferte/laptopuri-reducere-30/, testul „nicio pagină orfană” pica la PUBLICĂ LIVE).
+- Reparație: rândul refolosește produsele deja arătate; fără poze → link text. Verificat: toate cele 77 de pagini /oferte/… sunt legate din hub; `bun scripts/test.js` trece complet.

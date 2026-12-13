@@ -362,7 +362,7 @@ const linkuriDescopera = (cat = null) => {
   const t = cat ? [topDe(cat), ...topuri.filter((x) => x.cat.slug === cat && x.sub)].filter(Boolean).slice(0, 4) : topuri.filter((x) => !x.sub).slice(0, 5);
   const m = marciPagina.slice(0, cat ? 0 : 8);
   const campanii = cat ? [] : [...(BF_PROMO ? [`<a href="/black-friday/">Black Friday 2026</a>`, `<a href="/cyber-monday/">Cyber Monday</a>`] : []), `<a href="/cadouri/">Cadouri de Crăciun</a>`, `<a href="/preturi-scazute-azi/">Prețuri scăzute azi</a>`, ...ACCES_HOME.filter(([c]) => existaAcces(c) && !/laptopuri|componente/.test(c)).map(([c, n]) => `<a href="/categorie/${c}/">${esc(n)}</a>`), ...(magCuOferte.some((x) => magIndexabil(x.id)) ? [`<a class="mare" href="/magazine/">Magazine cu oferte</a>`] : [])];
-  const top = t.map((x) => `<a href="${x.cale}">${esc(x.sub ? x.nume : cat ? "Toată categoria" : x.cat.nume)}</a>`).concat(!cat && topuri.length ? [`<a class="mare" href="/top-oferte/">Toate topurile</a>`] : []);
+  const top = t.map((x) => `<a href="${x.cale}">${esc(x.sub ? x.nume.charAt(0).toUpperCase() + x.nume.slice(1) : cat ? "Toată categoria" : x.cat.nume)}</a>`).concat(!cat && topuri.length ? [`<a class="mare" href="/top-oferte/">Toate topurile</a>`] : []);
   return dBloc("Descoperă mai mult", [
     dCard("Campanii și liste", "cadou", campanii, 5),
     dCard("Top economii", "procent", top, 5),
@@ -436,7 +436,7 @@ const vitrina = (() => {
     ["/cadouri/", "cadou", "Idei de cadouri", null],
   ].filter(Boolean);
   const scurtaturi = `<nav class="scurtaturi" aria-label="Explorează rapid"><span class="scurt-et">Explorează rapid</span>${scurt.map(([h, ic, n, nr]) => `<a href="${h}">${icoana(ic)}<span>${esc(n)}</span>${nr ? `<b>${nr.toLocaleString("ro-RO")}</b>` : ""}</a>`).join("")}</nav>`;
-  return `<div class="vitrina">${carusel ? `<div class="acasa-top">${meniu}${carusel}</div>` : ""}${incredere}<div id="vit-populare"></div><div id="vit-pentru-tine"></div>${rand("Cele mai mari reduceri", utile, "/top-oferte/", "top")}${rand("Oferte noi de la ultima actualizare", sortate.filter((o) => areImg(o) && nouAzi(o)), "/preturi-scazute-azi/")}<div id="vit-recent"></div>${scurtaturi}<h2 class="vitrina-toate">Toate ofertele</h2></div>`;
+  return `<div class="vitrina">${carusel ? `<div class="acasa-top">${meniu}${carusel}</div>` : ""}${incredere}<div id="vit-populare"></div><div id="vit-pentru-tine"></div>${rand("Cele mai mari reduceri", utile, "/top-oferte/", "top")}${rand("Oferte noi de la ultima actualizare", sortate.filter((o) => areImg(o) && nouAzi(o)), "/preturi-scazute-azi/")}<div id="vit-recent"></div>${scurtaturi}</div>`;
 })();
 // bloc „Căutări populare și categorii înrudite” + intrebari frecvente din datele reale (categorie / subcategorie)
 const inrudite = (catSlug, subId = null) => {

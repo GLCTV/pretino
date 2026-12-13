@@ -32,7 +32,7 @@ for (const [titlu, cat, sub, asteptat] of cazuri) {
   if (existsSync("dist/index.html")) {
     const citeste = (f) => readFileSync(f, "utf8");
     ok(existsSync("dist/magazine/index.html") && /href="\/magazine\/"/.test(citeste("dist/index.html")), "seo: director /magazine/ exista si e legat din prima pagina");
-    ok(/Descoperă oferte:/.test(citeste("dist/index.html")) && /Laptopuri la ofertă/.test(citeste("dist/index.html")), "seo: prima pagina are acces compact la categoriile principale");
+    ok(/class="scurtaturi"/.test(citeste("dist/index.html")) && /href="\/categorie\/electronice\/laptopuri\/"/.test(citeste("dist/index.html")) && /Campanii și liste/.test(citeste("dist/index.html")), "seo: prima pagina are acces compact la categoriile principale");
     ok(!existsSync("dist/categorie/sport/trotinete-electrice/index.html") || !/piese/i.test(citeste("dist/categorie/sport/trotinete-electrice/index.html").match(/<h1[^>]*>[^<]*/)[0]), "clasificare: pagina trotinetelor electrice nu e a pieselor");
     const sm = citeste("dist/sitemap.xml");
     ok(["periferice/mouse", "periferice/tastaturi", "monitoare-tv/monitoare"].every((x) => existsSync(`dist/categorie/electronice/${x}/index.html`) === sm.includes(`/categorie/electronice/${x}/`)), "seo: paginile pe tip de produs sunt in sitemap exact cand exista");

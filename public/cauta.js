@@ -74,6 +74,15 @@
   });
   marcheazaFav();
 
+  /* ---------- tranzitie lina card -> pagina produsului: poza din card „zboara” in locul pozei mari (doar browserele care stiu View Transitions) ---------- */
+  if (document.startViewTransition || "onpagereveal" in window) document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="/produs/"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    var c = a.closest(".card, .mini, .mo"), img = c && c.querySelector("img"); if (!img) return;
+    Array.prototype.forEach.call(document.querySelectorAll("[style*=view-transition-name]"), function (x) { x.style.viewTransitionName = ""; });
+    img.style.viewTransitionName = "poza-produs";
+  }, true);
+  addEventListener("pageshow", function () { Array.prototype.forEach.call(document.querySelectorAll("img[style*=view-transition-name]"), function (x) { x.style.viewTransitionName = ""; }); });
+
   /* ---------- cupon la click pe „Vezi oferta” (ex. PC Garage) ----------
      Codul se copiaza automat. Prima data in sesiune apare o fereastra cu codul si butonul „Continuă la <magazin>”;
      dupa aceea doar un mesaj scurt (linkul se deschide normal). Cupoanele vin din <meta name="pretino-cupoane"> (data/magazine.json). */
@@ -124,18 +133,25 @@
   });
 
   /* ---------- catalog ---------- */
-  var data = null, loading = null;
-  function load() {
-    if (!loading) loading = fetch("/cauta-index.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) {
+  var data = null, loading = null, loadingA = null;
+  // in doua bucati: indexul mic (titluri, preturi – destul pentru cautare si sugestii) vine primul; detaliile (linkuri, poze, istoric) se adauga dupa
+  function loadA() {
+    if (!loadingA) loadingA = fetch("/cauta-index.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (j) {
       j.o.forEach(function (o) { o.k = norm(o.t + " " + (j.m[o.m] || "") + " " + (j.c[o.c] || "")); o.r2 = o.v > o.p ? Math.round((1 - o.p / o.v) * 100) : 0; });
       data = j; return j;
+    });
+    return loadingA;
+  }
+  function load() {
+    if (!loading) loading = Promise.all([loadA(), fetch("/cauta-detalii.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })]).then(function (x) {
+      var j = x[0], d = x[1].d || {};
+      j.o = j.o.filter(function (o) { var v = d[o.id]; if (!v) return false; o.u = v[0]; o.i = v[1]; o.l = v[2] ? "/produs/" + v[2] + "/" : ""; if (v[3]) o.h = v[3]; return true; });
+      j.complet = true; return j;
     });
     return loading;
   }
   // potrivire pe toti termenii; scor: inceput de cuvant (ex. „lap” in „laptop”) conteaza mai mult decat o bucata din mijlocul unui cuvant (ex. „claps”)
-  function cauta(q) {
-    var t = norm(q).split(/\s+/).filter(Boolean);
-    if (!t.length) return [];
+  function cautaExact(t) {
     var rx = t.map(function (x) { return new RegExp("(^|[^a-z0-9])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")); });
     var r = [];
     data.o.forEach(function (o) {
@@ -147,6 +163,52 @@
       }
       o.sc = sc; r.push(o);
     });
+    return r;
+  }
+  // toleranta la greseli de scriere: cuvintele care nu exista in catalog se inlocuiesc cu cel mai apropiat cuvant real (ex. „lapotp” -> „laptop”, „frigidr” -> „frigider”)
+  var vocab = null, ultimaCorectie = "";
+  function dist(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var mn = 99;
+      for (j = 1; j <= b.length; j++) {
+        var c = a[i - 1] === b[j - 1] ? 0 : 1;
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+        if (d[i][j] < mn) mn = d[i][j];
+      }
+      if (mn > max) return max + 1;
+    }
+    return d[a.length][b.length];
+  }
+  function corecteaza(w) {
+    if (w.length < 4 || /\d/.test(w)) return null;
+    if (!vocab) { vocab = {}; data.o.forEach(function (o) { o.k.split(/[^a-z0-9]+/).forEach(function (x) { if (x.length >= 3 && !/^\d+$/.test(x)) vocab[x] = (vocab[x] || 0) + 1; }); }); }
+    var max = w.length >= 7 ? 2 : 1, best = null, bd = max + 1, bn = 0;
+    for (var x in vocab) {
+      var dd = dist(w, x, max);
+      if (dd < bd || (dd === bd && vocab[x] > bn)) { bd = dd; best = x; bn = vocab[x]; }
+    }
+    return bd <= max ? best : null;
+  }
+  function cauta(q) {
+    var t = norm(q).split(/\s+/).filter(Boolean);
+    ultimaCorectie = "";
+    if (!t.length) return [];
+    var r = cautaExact(t);
+    if (r.length) return r;
+    // niciun rezultat: corectam doar cuvintele care nu apar nicaieri in catalog
+    var schimbat = false, t2 = t.map(function (w) {
+      var exista = data.o.some(function (o) { return o.k.indexOf(w) >= 0; });
+      if (exista) return w;
+      var c = corecteaza(w); if (c && c !== w) { schimbat = true; return c; } return w;
+    });
+    if (!schimbat) return r;
+    r = cautaExact(t2);
+    if (r.length) ultimaCorectie = t2.join(" ");
     return r;
   }
   function dupaRelevanta(l) { return l.slice().sort(function (a, b) { return b.sc - a.sc || b.r2 - a.r2 || a.p - b.p; }); }
@@ -198,10 +260,13 @@
   }
 
   var svg = function (p) { return '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + "</svg>"; };
-  var ICON_INIMA = svg('<path d="M12 20.500s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.500a4.300 4.300 0 0 1 7.500 2.800c0 5.600-7.500 10.200-7.500 10.200Z"/>');
-  var ICON_EXTERN = svg('<path d="M7 17 17 7M9 7h8v8"/>');
-  var ICON_JOS = svg('<path d="M12 5v14M6 13l6 6 6-6"/>');
-  var ICON_BIFA = svg('<path d="M12 3 4.500 6v5.500c0 4.400 3.200 8.200 7.500 9.500 4.300-1.300 7.500-5.100 7.500-9.500V6L12 3Z"/><path d="m8.700 12.200 2.300 2.300 4.400-4.600"/>');
+  // iconitele din sprite-ul /ic.svg (aceeasi versiune ca in pagina); daca pagina nu are sprite, desenul ramane in pagina
+  var SPR = (function () { var u = document.querySelector("svg.ic use"); return u ? (u.getAttribute("href") || "").split("#")[0] : ""; })();
+  var ic = function (id, p) { return SPR ? '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="' + SPR + "#" + id + '"/></svg>' : svg(p); };
+  var ICON_INIMA = ic("inima", '<path d="M12 20.500s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.500a4.300 4.300 0 0 1 7.500 2.800c0 5.600-7.500 10.200-7.500 10.200Z"/>');
+  var ICON_EXTERN = ic("extern", '<path d="M7 17 17 7M9 7h8v8"/>');
+  var ICON_JOS = ic("jos-pret", '<path d="M12 5v14M6 13l6 6 6-6"/>');
+  var ICON_BIFA = ic("bifa", '<path d="M12 3 4.500 6v5.500c0 4.400 3.200 8.200 7.500 9.500 4.300-1.300 7.500-5.100 7.500-9.500V6L12 3Z"/><path d="m8.700 12.200 2.300 2.300 4.400-4.600"/>');
 
   /* ---------- cautare cu sugestii (antet) ---------- */
   var form = $("cautare");
@@ -213,24 +278,28 @@
     var sugestii = function () {
       var q = inp.value.trim();
       if (q.length < 2) return inchide();
-      load().then(function () {
+      var randeaza = function () {
         if (inp.value.trim() !== q) return;
-        var l = dupaRelevanta(cauta(q)).slice(0, 6);
+        var l = dupaRelevanta(cauta(q)).slice(0, 6), plin = !!data.complet, cor = ultimaCorectie;
         box.innerHTML = l.length
-          ? l.map(function (o) {
-              var r = o.v > o.p ? Math.round((1 - o.p / o.v) * 100) : 0, mic = o.i ? imgMare(o.i) : "";
-              return '<a class="sug-o" href="' + esc(o.u) + '" rel="sponsored nofollow noopener" target="_blank"><span class="sug-img" aria-hidden="true">' +
-                (o.i ? '<img src="' + esc(mic) + '" alt="" decoding="async" referrerpolicy="no-referrer" width="52" height="52"' + (mic !== o.i ? ' data-t="' + esc(o.i) + '"' : "") + ' onerror="if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}this.remove()">' : "") +
+          ? (cor ? '<div class="sug-cor">Rezultate pentru „<b>' + esc(cor) + '</b>”</div>' : "") + l.map(function (o) {
+              var r = o.v > o.p ? Math.round((1 - o.p / o.v) * 100) : 0, mic = plin && o.i ? imgMare(o.i) : "";
+              var h = plin ? ' href="' + esc(o.u) + '" rel="sponsored nofollow noopener" target="_blank"' : ' href="/cauta/?q=' + encodeURIComponent(o.t) + '"';
+              return '<a class="sug-o' + (plin ? "" : " sug-asteapta") + '"' + h + '><span class="sug-img" aria-hidden="true">' +
+                (mic ? '<img src="' + esc(mic) + '" alt="" decoding="async" referrerpolicy="no-referrer" width="52" height="52"' + (mic !== o.i ? ' data-t="' + esc(o.i) + '"' : "") + ' onerror="if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}this.remove()">' : "") +
                 '</span><span class="sug-t"><span class="sug-n">' + esc(o.t) + '</span><small>' + esc((data.m && data.m[o.m]) || o.m) + (r ? ' · <em>-' + r + "%</em>" : "") + '</small></span><span class="sug-p"><b>' + leiSup(o.p) + "</b>" + (o.v > o.p ? "<s>" + lei(o.v) + "</s>" : "") + "</span></a>";
-            }).join("") + '<a class="sug-toate" href="/cauta/?q=' + encodeURIComponent(q) + '">Vezi toate rezultatele</a>'
-          : '<div class="sug-gol">Nicio ofertă pentru „' + esc(q) + "”</div>";
+            }).join("") + '<a class="sug-toate" href="/cauta/?q=' + encodeURIComponent(cor || q) + '">Vezi toate rezultatele</a>'
+          : '<div class="sug-gol">Nicio ofertă pentru „' + esc(q) + "”" + (data.pop && data.pop.length ? '<span>Încearcă: ' + data.pop.slice(0, 4).map(function (x) { return '<a href="' + esc(x.u) + '">' + esc(x.n) + "</a>"; }).join(" · ") + "</span>" : "") + "</div>";
         box.hidden = false;
-      }).catch(inchide);
+      };
+      // textul apare imediat ce vine indexul mic; pozele si linkurile spre magazin se completeaza cand vin detaliile
+      loadA().then(function () { if (!data.complet) randeaza(); }).catch(inchide);
+      load().then(randeaza).catch(function () {});
     };
     inp.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(sugestii, 120); });
     var populare = function () {
       if (inp.value.trim()) return;
-      load().then(function () {
+      loadA().then(function () {
         if (inp.value.trim() || !data.pop || !data.pop.length) return;
         box.innerHTML = '<div class="sug-cap">Căutări populare</div>' + data.pop.map(function (x) { return '<a class="sug-pop" href="' + esc(x.u) + '"><span>' + esc(x.n) + "</span></a>"; }).join("");
         box.hidden = false;
@@ -247,12 +316,22 @@
     if (!favorite.length || /^\/favorite\//.test(location.pathname)) return;
     if (Date.now() - Number(store.get("pretino-fav-t") || 0) < 6 * 3600 * 1000) return;
     (window.requestIdleCallback || function (f) { setTimeout(f, 2500); })(function () {
-      load().then(function () {
+      loadA().then(function () {
         var n = 0, vaz = jsonStore("pretino-fav-vazut");
         favorite.forEach(function (id) { var o = data.o.filter(function (x) { return x.id === id; })[0]; if (!o) return; if (vaz[id] === undefined) vaz[id] = o.p; else if (o.p < vaz[id] - 0.009) n++; });
         store.set("pretino-fav-vazut", JSON.stringify(vaz)); store.set("pretino-fav-sc", String(n)); store.set("pretino-fav-t", String(Date.now())); marcheazaFav();
+        if (n > 0) anuntaScaderi(n);
       }).catch(function () {});
     });
+  }
+  // mesaj discret (o singura data pe vizita): oferte salvate care s-au ieftinit
+  function anuntaScaderi(n) {
+    try { if (sessionStorage.getItem("pretino-fav-anunt")) return; sessionStorage.setItem("pretino-fav-anunt", "1"); } catch (e) { /* ignorat */ }
+    var t = document.createElement("div"); t.className = "toast-fav"; t.setAttribute("role", "status");
+    t.innerHTML = '<span class="tf-ic" aria-hidden="true">' + ICON_JOS + '</span><span><b>' + (n === 1 ? "O ofertă salvată s-a ieftinit" : n + " oferte salvate s-au ieftinit") + '</b><small>de la ultima ta vizită</small></span><a href="/favorite/">Vezi</a><button type="button" aria-label="Închide">' + "×" + "</button>";
+    document.body.appendChild(t);
+    var x = function () { t.classList.add("iese"); setTimeout(function () { t.remove(); }, 300); };
+    t.querySelector("button").addEventListener("click", x); setTimeout(x, 9000);
   }
   verificaScaderi();
 
@@ -658,7 +737,11 @@
     } else if (cfg.mod === "cauta") {
       var h = q ? "<b>Nicio ofertă pentru „" + esc(q) + "”</b>Verifică ortografia sau încearcă mai puține cuvinte, mai generale." : "<b>Ce cauți?</b>Scrie în caseta de sus numele produsului sau al magazinului.", cuv = q.split(/\s+/).filter(Boolean);
       for (var n = cuv.length - 1; n >= 1; n--) { var q2 = cuv.slice(0, n).join(" "); if (cauta(q2).length) { h += '<p>Încearcă: <a href="/cauta/?q=' + encodeURIComponent(q2) + '">' + esc(q2) + "</a></p>"; break; } }
-      gol.innerHTML = h + '<p class="gol-et">Sau alege o categorie:</p><div class="gol-acte">' + catLinks() + "</div>";
+      // in loc de pagina goala: cele mai bune oferte din catalog, ca vizitatorul sa aiba de unde alege
+      var bune = data && data.complet ? data.o.filter(function (o) { return o.i && o.r2 >= 20 && o.p >= 50; }).sort(function (a, b) { return (b.v - b.p) - (a.v - a.p); }).slice(0, 40) : [];
+      for (var bi = bune.length - 1; bi > 0; bi--) { var bj = Math.floor(Math.random() * (bi + 1)), bt = bune[bi]; bune[bi] = bune[bj]; bune[bj] = bt; }
+      gol.innerHTML = h + '<p class="gol-et">Sau alege o categorie:</p><div class="gol-acte">' + catLinks() + "</div>" + (bune.length >= 4 ? '<p class="gol-et">Poate te interesează:</p><div class="grid gol-grid">' + bune.slice(0, 4).map(function (o, i) { return card(o, 9); }).join("") + "</div>" : "");
+      if (bune.length) marcheazaFav();
     } else {
       gol.innerHTML = "<b>Nicio ofertă cu filtrele alese</b>Poți scoate un filtru sau le poți șterge pe toate." + (filtreActive().length ? '<div class="gol-acte"><button type="button" class="btn-link mare reset-gol">Resetează filtrele</button></div>' : "");
     }
@@ -771,7 +854,7 @@
     [elMin, elMax, rMin, rMax].forEach(function (e) { e.max = maxScope; });
     if (cfg.mod === "cauta") {
       $("h1").textContent = q ? "Rezultate pentru „" + q + "”" : "Căutare";
-      $("sub-titlu").textContent = q ? "Oferte care conțin toți termenii căutați." : "Scrie ce cauți în caseta de sus.";
+      $("sub-titlu").textContent = q ? (ultimaCorectie ? "Nu am găsit „" + q + "”. Îți arătăm rezultatele pentru „" + ultimaCorectie + "”." : "Oferte care conțin toți termenii căutați.") : "Scrie ce cauți în caseta de sus.";
       var mg = $("migaja-curenta"); if (mg) mg.textContent = "Căutare";
       document.title = (q ? "„" + q + "” – " : "") + "Căutare | Pretino";
     }

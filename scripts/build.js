@@ -6,7 +6,9 @@ import { SITE_URL, SITE_NAME, SITE_TAGLINE, OPERATOR } from "../src/config.js";
 import { PAGINI_LEGALE } from "./lib/legal.js";
 import { esc, reducere } from "./lib/html.js";
 import { clasifica, subcategoriiDe, tipuriDe } from "./lib/clasificare.js";
-import { icoana } from "./lib/iconite.js";
+import { icoana, icoanaInline, SPRITE, seteazaVersiuneSprite } from "./lib/iconite.js";
+const VER_SPRITE = createHash("sha1").update(SPRITE).digest("hex").slice(0, 8);
+seteazaVersiuneSprite(VER_SPRITE);
 import { PE_PAGINA, MIN_SUB_PAGINA, MIN_TIP_PAGINA, MIN_MAGAZIN_INDEX, ZILE_DATE_VECHI, BRAND, BF_RO, BF_DATA, CM_DATA, jos, metaAcasa, metaCategorie, metaSub, metaTip, metaComponente, metaMagazin, metaMarca, metaTop } from "../src/seo.js";
 import { paginaGhid, CALE_GHID } from "./lib/ghid.js";
 import { areScena, scena, areScenaSub, scenaSub } from "./lib/ilustratii.js";
@@ -213,7 +215,7 @@ function preconectari(corp) {
   if (!corp || !corp.includes('class="card"')) return "";
   const gazde = [];
   for (const m of corp.matchAll(/<img[^>]+src="https:\/\/([^\/"]+)/g)) if (!gazde.includes(m[1])) gazde.push(m[1]);
-  return gazde.slice(0, 2).map((h) => `<link rel="preconnect" href="https://${h}" crossorigin>`).join("");
+  return gazde.slice(0, 2).map((h) => `<link rel="preconnect" href="https://${h}">`).join("");
 }
 
 function pagina({ titlu, descriere, cale, corp, noindex = false, catActiva = null, simplu = false, schema = [], ogImg = null }) {
@@ -221,7 +223,7 @@ function pagina({ titlu, descriere, cale, corp, noindex = false, catActiva = nul
   return `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="profitshareid" content="7dd842fc7074c28872c609438ead55e6">${Object.keys(CUPOANE).length ? `<meta name="pretino-cupoane" content="${esc(JSON.stringify(CUPOANE))}">` : ""}<title>${esc(titlu)}</title><meta name="description" content="${esc(descriere)}">${robots}
 <meta property="og:type" content="website"><meta property="og:site_name" content="${esc(SITE_NAME)}"><meta property="og:locale" content="ro_RO"><meta property="og:title" content="${esc(titlu)}"><meta property="og:description" content="${esc(descriere)}"><meta property="og:url" content="${abs(cale)}">${ogImg ? `<meta property="og:image" content="${esc(ogImg)}">` : `<meta property="og:image" content="${abs("/og.png")}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(SITE_NAME)} – oferte și reduceri din magazinele din România">`}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(titlu)}"><meta name="twitter:description" content="${esc(descriere)}"><meta name="twitter:image" content="${ogImg ? esc(ogImg) : abs("/og.png")}">
-<link rel="canonical" href="${abs(cale)}"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0a1916"><meta name="color-scheme" content="dark light"><link rel="preload" href="/fonts/montserrat-var-latin.woff" as="font" type="font/woff" crossorigin>${preconectari(corp)}<link rel="stylesheet" href="/stil.css?v=${VER_ASSET}">${TEMA_INIT}<script src="/cauta.js?v=${VER_ASSET}" defer></script>${DEMO ? "" : PROFITSHARE_SCRIPT}${schema.map(jsonld).join("")}</head><body${catActiva ? ` data-cat="${esc(catActiva)}"` : ""}>
+<link rel="canonical" href="${abs(cale)}"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0a1916"><meta name="color-scheme" content="dark light"><link rel="preload" href="/fonts/montserrat-var-latin.woff2" as="font" type="font/woff2" crossorigin>${preconectari(corp)}<link rel="stylesheet" href="/stil.css?v=${VER_ASSET}">${TEMA_INIT}<script src="/cauta.js?v=${VER_ASSET}" defer></script>${DEMO ? "" : PROFITSHARE_SCRIPT}${schema.map(jsonld).join("")}</head><body${catActiva ? ` data-cat="${esc(catActiva)}"` : ""}>
 ${DEMO ? '<div class="demo">PREVIEW cu date DEMO – nu este conținut real și nu se publică</div>' : ""}
 ${antet(catActiva)}
 ${simplu ? `<main class="simplu">${corp}</main>` : corp}
@@ -268,7 +270,7 @@ ${cuponMic(mag[o.magazin]?.cupon)}<a class="btn" href="${esc(o.url)}" rel="spons
 
 // ilustratia din dreapta titlului: placa cu pictograma categoriei (desenata de noi)
 const ilustratie = (slug) => (/^scena-sub:/.test(slug) ? ((c, sb) => (areScenaSub(c, sb) ? `<div class="hero-poza hero-scena" aria-hidden="true">${scenaSub(c, sb)}</div>` : ilustratie(c)))(...slug.slice(10).split(":")) : areScena(slug) ? `<div class="hero-poza hero-scena" aria-hidden="true">${scena(slug)}</div>` : ilustratieIcon(slug.replace(/^tile:/, "")));
-const ilustratieIcon = (slug) => `<div class="hero-poza" aria-hidden="true"><svg viewBox="0 0 290 170" fill="none"><defs><radialGradient id="g1" cx="50%" cy="60%" r="60%"><stop offset="0" style="stop-color:var(--c,#61e2c5)" stop-opacity=".32"/><stop offset="1" style="stop-color:var(--c,#61e2c5)" stop-opacity="0"/></radialGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb,var(--c,#61e2c5) 26%,var(--ilu-a,#16322c))"/><stop offset="1" style="stop-color:var(--ilu-b,#0e231f)"/></linearGradient></defs><ellipse cx="145" cy="112" rx="138" ry="56" fill="url(#g1)"/><g transform="rotate(-9 92 82)"><rect x="52" y="44" width="92" height="84" rx="16" style="fill:var(--ilu-b,#0e231f);stroke:var(--c,#61e2c5)" stroke-opacity=".35"/></g><g transform="rotate(8 200 86)"><rect x="152" y="52" width="86" height="78" rx="15" style="fill:var(--ilu-b,#0e231f);stroke:var(--c,#61e2c5)" stroke-opacity=".3"/><path d="M168 76h40M168 90h26" style="stroke:var(--c,#61e2c5)" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/></g><rect x="82" y="26" width="112" height="108" rx="22" fill="url(#g2)" style="stroke:var(--c,#61e2c5)" stroke-opacity=".7" stroke-width="1.5"/><g transform="translate(103 49) scale(2.6)" style="stroke:var(--c,#61e2c5)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" fill="none">${icoana(slug, "x").replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g><g transform="translate(212 40)"><circle r="19" fill="#fdc950"/><text y="6.5" text-anchor="middle" font-family="Montserrat,Arial,sans-serif" font-size="19" font-weight="800" fill="#2b2105">%</text></g><circle cx="58" cy="30" r="4" style="fill:var(--c,#61e2c5)" opacity=".75"/><circle cx="262" cy="118" r="3" style="fill:var(--c,#61e2c5)" opacity=".6"/><path d="M40 112l4 4m0-4-4 4" style="stroke:var(--c,#61e2c5)" stroke-width="1.6" stroke-linecap="round" opacity=".6"/></svg></div>`;
+const ilustratieIcon = (slug) => `<div class="hero-poza" aria-hidden="true"><svg viewBox="0 0 290 170" fill="none"><defs><radialGradient id="g1" cx="50%" cy="60%" r="60%"><stop offset="0" style="stop-color:var(--c,#61e2c5)" stop-opacity=".32"/><stop offset="1" style="stop-color:var(--c,#61e2c5)" stop-opacity="0"/></radialGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb,var(--c,#61e2c5) 26%,var(--ilu-a,#16322c))"/><stop offset="1" style="stop-color:var(--ilu-b,#0e231f)"/></linearGradient></defs><ellipse cx="145" cy="112" rx="138" ry="56" fill="url(#g1)"/><g transform="rotate(-9 92 82)"><rect x="52" y="44" width="92" height="84" rx="16" style="fill:var(--ilu-b,#0e231f);stroke:var(--c,#61e2c5)" stroke-opacity=".35"/></g><g transform="rotate(8 200 86)"><rect x="152" y="52" width="86" height="78" rx="15" style="fill:var(--ilu-b,#0e231f);stroke:var(--c,#61e2c5)" stroke-opacity=".3"/><path d="M168 76h40M168 90h26" style="stroke:var(--c,#61e2c5)" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/></g><rect x="82" y="26" width="112" height="108" rx="22" fill="url(#g2)" style="stroke:var(--c,#61e2c5)" stroke-opacity=".7" stroke-width="1.5"/><g transform="translate(103 49) scale(2.6)" style="stroke:var(--c,#61e2c5)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" fill="none">${icoanaInline(slug, "x").replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g><g transform="translate(212 40)"><circle r="19" fill="#fdc950"/><text y="6.5" text-anchor="middle" font-family="Montserrat,Arial,sans-serif" font-size="19" font-weight="800" fill="#2b2105">%</text></g><circle cx="58" cy="30" r="4" style="fill:var(--c,#61e2c5)" opacity=".75"/><circle cx="262" cy="118" r="3" style="fill:var(--c,#61e2c5)" opacity=".6"/><path d="M40 112l4 4m0-4-4 4" style="stroke:var(--c,#61e2c5)" stroke-width="1.6" stroke-linecap="round" opacity=".6"/></svg></div>`;
 
 
 const adrPagina = (cale, p) => (p <= 1 ? cale : `${cale}pagina-${p}/`);
@@ -283,6 +285,7 @@ function navPagini(cale, p, n) {
 
 // Genereaza TOATE paginile unei liste (pagina 1 + /pagina-N/). Filtrarea completa ruleaza in browser (cauta.js) pe cauta-index.json,
 // dar fiecare pagina are in HTML produsele ei, titlu, H1, breadcrumb si canonical propriu.
+const ACASA_N = 24;
 function listare({ mod, meta, cale, catSlug = null, magId = null, subId = null, tipId = null, lista, indexabil = true, ilustr = null, migaje = [], chips = "", subRute = [], schemaAcasa = false, brandId = null, extra = "", extra1 = "", dupa = "", schemaExtra = [] }) {
   const pretMax = Math.max(10, ...lista.map((o) => o.pret));
   const pasMax = pretMax <= 500 ? Math.ceil(pretMax / 10) * 10 : pretMax <= 5000 ? Math.ceil(pretMax / 100) * 100 : Math.ceil(pretMax / 1000) * 1000;
@@ -291,8 +294,9 @@ function listare({ mod, meta, cale, catSlug = null, magId = null, subId = null, 
   const out = [];
   for (let p = 1; p <= nPagini; p++) {
     const adr = adrPagina(cale, p), m = meta(p);
-    const felie = lista.slice((p - 1) * PE_PAGINA, p * PE_PAGINA);
-    const date = JSON.stringify({ mod, cat: catSlug, mag: magId, brand: brandId, sub: subId, tip: tipId, max: pasMax, pagina: p, pe: PE_PAGINA, total: lista.length, fin: Math.min(p * PE_PAGINA, lista.length), baza: cale, subRute }).replace(/</g, "\\u003c");
+    // prima pagina: doar 24 de oferte in HTML (pagina mai scurta si mai rapida); „Arata mai multe” continua de acolo
+    const felie = mod === "acasa" && p === 1 ? lista.slice(0, ACASA_N) : lista.slice((p - 1) * PE_PAGINA, p * PE_PAGINA);
+    const date = JSON.stringify({ mod, cat: catSlug, mag: magId, brand: brandId, sub: subId, tip: tipId, max: pasMax, pagina: p, pe: PE_PAGINA, total: lista.length, fin: mod === "acasa" && p === 1 ? Math.min(ACASA_N, lista.length) : Math.min(p * PE_PAGINA, lista.length), baza: cale, subRute }).replace(/</g, "\\u003c");
     const trasa = [...migaje, { nume: mod === "acasa" ? "Acasă" : m.h1 }];
     const miez = mod === "acasa" ? `<span>Acasă</span>` : migaje.map((x) => `<a href="${x.cale}">${esc(x.nume)}</a><span aria-hidden="true">/</span>`).join("") + `<span id="migaja-curenta">${esc(m.migaja)}</span>`;
     const schema = [];
@@ -395,7 +399,7 @@ const vitrina = (() => {
   const ziId = new Set(zi.map((o) => o.id)), utile = cuPoza.filter((o) => o.pret >= 40 && !ziId.has(o.id));
   const slide = (o) => { const r = reducere(o); return `<article class="zi-slide" data-c="${esc(o.categorie ?? "")}" data-s="${esc(o.sub ?? "")}" data-id="${esc(o.id)}" data-m="${esc(o.magazin)}"><a class="zi-poza" href="${esc(o.url)}" rel="sponsored nofollow noopener" target="_blank" tabindex="-1" aria-hidden="true"><img src="${esc(imgMare(o.imagine))}" alt="${esc(o.titlu)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="320" height="240"${imgMare(o.imagine) !== o.imagine ? ` data-t="${esc(o.imagine)}"` : ""} onerror="if(this.dataset.t){this.src=this.dataset.t;delete this.dataset.t;return}this.parentNode.classList.add('fara')"></a><div class="zi-info"><span class="zi-red">-${r}%</span><a class="zi-tit" href="${esc(o.url)}" rel="sponsored nofollow noopener" target="_blank">${esc(o.titlu)}</a><span class="zi-mag">la ${esc(numeMag(o.magazin))}</span><span class="zi-pret"><b>${leiSup(o.pret)}</b><s>${lei(o.pretVechi)}</s></span><span class="zi-ec">Economisești ${lei(ec(o))}</span><a class="btn zi-btn" href="${esc(o.url)}" rel="sponsored nofollow noopener" target="_blank">Vezi oferta ${icoana("extern")}</a></div></article>`; };
   const carusel = zi.length >= 3 ? `<section class="zi" id="ofertele-zilei" aria-label="Ofertele zilei"><div class="rand-cap"><h2>Ofertele zilei</h2><span class="car-nav"><button type="button" class="car-b" data-dir="-1" aria-label="Înapoi">‹</button><button type="button" class="car-b" data-dir="1" aria-label="Înainte">›</button></span></div><div class="zi-sir" data-carusel data-vit="zi">${zi.map(slide).join("")}</div></section>` : "";
-  const rand = (titlu, l, link, vit = "amesteca") => (l.length >= 4 ? `<section class="rand" aria-label="${esc(titlu)}"><div class="rand-cap"><h2>${esc(titlu)}</h2>${vit === "top" ? '<div class="vit-tabs" role="tablist" aria-label="Alege categoria" hidden></div>' : ""}${link ? `<a class="rand-tot" href="${link}">Vezi toate →</a>` : ""}</div><div class="rand-sir" data-vit="${vit}">${l.slice(0, 12).map((o) => card(o)).join("")}</div></section>` : "");
+  const rand = (titlu, l, link, vit = "amesteca") => (l.length >= 4 ? `<section class="rand" aria-label="${esc(titlu)}"><div class="rand-cap"><h2>${esc(titlu)}</h2>${vit === "top" ? '<div class="vit-tabs" role="tablist" aria-label="Alege categoria" hidden></div>' : ""}${link ? `<a class="rand-tot" href="${link}">Vezi toate →</a>` : ""}</div><div class="rand-sir" data-vit="${vit}">${l.slice(0, 10).map((o) => card(o)).join("")}</div></section>` : "");
   const scaderi = utile.map((o) => ({ o, s: scadere(o) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.o);
   const lap = cuPoza.filter((o) => o.categorie === "electronice" && o.sub === "laptopuri"), comp = cuPoza.filter((o) => o.categorie === "electronice" && o.sub === "componente");
   const nrCat = (slug) => sortate.filter((o) => o.categorie === slug).length;
@@ -407,7 +411,15 @@ const vitrina = (() => {
     ["M3 3v18h18M7 14l4-4 3 3 5-6", ZILE_ISTORIC >= 30 ? "Istoric 30 de zile" : "Istoric de preț", "vezi dacă prețul e chiar mic"],
     ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2", "Prețuri verificate", "ora verificării pe fiecare ofertă"],
   ].map(([d, a, b]) => `<li><span class="inc-ic">${SV(d)}</span><span><b>${esc(a)}</b><small>${esc(b)}</small></span></li>`).join("")}</ul>`;
-  return `<div class="vitrina">${carusel ? `<div class="acasa-top">${meniu}${carusel}</div>` : ""}${incredere}<div id="vit-populare"></div><div id="vit-pentru-tine"></div>${rand("Cele mai mari reduceri", utile, "/top-oferte/", "top")}${rand("Oferte noi de la ultima actualizare", sortate.filter((o) => areImg(o) && nouAzi(o)), "/preturi-scazute-azi/")}<div id="vit-recent"></div>${rand("Prețuri scăzute la ultima actualizare", scaderi, "/preturi-scazute-azi/")}${rand("Laptopuri la ofertă", lap, subPublicata("electronice", "laptopuri") ? "/categorie/electronice/laptopuri/" : null)}${rand("Componente PC la ofertă", comp, subPublicata("electronice", "componente") ? "/categorie/electronice/componente/" : null)}<h2 class="vitrina-toate">Toate ofertele</h2></div>`;
+  const scurt = [
+    scaderi.length >= 4 && ["/preturi-scazute-azi/", "scadere", "Prețuri scăzute azi", scaderi.length],
+    lap.length >= 4 && subPublicata("electronice", "laptopuri") && ["/categorie/electronice/laptopuri/", "electronice", "Laptopuri la ofertă", lap.length],
+    comp.length >= 4 && subPublicata("electronice", "componente") && ["/categorie/electronice/componente/", "electronice", "Componente PC", comp.length],
+    topuri.length && ["/top-oferte/", "procent", "Top economii", null],
+    ["/cadouri/", "cadou", "Idei de cadouri", null],
+  ].filter(Boolean);
+  const scurtaturi = `<nav class="scurtaturi" aria-label="Explorează rapid"><span class="scurt-et">Explorează rapid</span>${scurt.map(([h, ic, n, nr]) => `<a href="${h}">${icoana(ic)}<span>${esc(n)}</span>${nr ? `<b>${nr.toLocaleString("ro-RO")}</b>` : ""}</a>`).join("")}</nav>`;
+  return `<div class="vitrina">${carusel ? `<div class="acasa-top">${meniu}${carusel}</div>` : ""}${incredere}<div id="vit-populare"></div><div id="vit-pentru-tine"></div>${rand("Cele mai mari reduceri", utile, "/top-oferte/", "top")}${rand("Oferte noi de la ultima actualizare", sortate.filter((o) => areImg(o) && nouAzi(o)), "/preturi-scazute-azi/")}<div id="vit-recent"></div>${scurtaturi}<h2 class="vitrina-toate">Toate ofertele</h2></div>`;
 })();
 // bloc „Căutări populare și categorii înrudite” + intrebari frecvente din datele reale (categorie / subcategorie)
 const inrudite = (catSlug, subId = null) => {
@@ -687,6 +699,7 @@ for (const p of PAGINI_LEGALE) pagini.push({ cale: p.cale, index: true, html: pa
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist", { recursive: true });
 if (existsSync("public")) cpSync("public", "dist", { recursive: true });
+writeFileSync("dist/ic.svg", SPRITE);
 writeFileSync("dist/stil.css", CSS);
 // mega-meniu: un singur fragment HTML, incarcat de cauta.js doar la prima trecere cu mouse-ul peste categorii
 writeFileSync("dist/mega-meniu.txt", categorii.map((c) => {
@@ -697,7 +710,10 @@ writeFileSync("dist/mega-meniu.txt", categorii.map((c) => {
 }).join(""));
 // index de cautare (citit de /cauta.js doar cand e nevoie): campuri scurte, ordinea = ordinea listelor din HTML
 const INDEX = ({ m: Object.fromEntries(magazine.map((x) => [x.id, x.nume])), c: Object.fromEntries(categorii.map((x) => [x.slug, x.nume])), k: Object.fromEntries(magazine.filter((x) => x.cupon).map((x) => [x.id, x.cupon])), T: VERIF, o: sortate.map((o) => ({ id: o.id, t: o.titlu, m: o.magazin, c: o.categorie, s: o.sub ?? "", g: o.tip ?? "", p: o.pret, v: o.pretVechi > o.pret ? o.pretVechi : 0, r: o.referintaMagazin ? 1 : 0, x: conditie(o), b: o.marca?.id ?? "", u: o.url, i: /^https:\/\//.test(o.imagine ?? "") ? o.imagine : "", l: caleProdus.get(o.id), ...(minim(o) ? { n: 1 } : {}), ...(nouAzi(o) ? { w: 1 } : {}), ...((h) => (h ? { h } : {}))(ist30(o)) })), en: eticMinim, es: eticScurt, pop: ATERIZARI.slice(0, 8).map((a) => ({ n: a.nume, u: a.cale })) });
-writeFileSync("dist/cauta-index.json", JSON.stringify(INDEX));
+// cautarea vine in doua fisiere: indexul mic (titluri, preturi, categorii – tot ce trebuie pentru cautare si sugestii) si detaliile (link magazin, poza, pagina, istoric), cerute in paralel
+{ const DET = ["u", "i", "l", "h"];
+  writeFileSync("dist/cauta-index.json", JSON.stringify({ ...INDEX, o: INDEX.o.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !DET.includes(k)))) }));
+  writeFileSync("dist/cauta-detalii.json", JSON.stringify({ d: Object.fromEntries(INDEX.o.map((x) => [x.id, [x.u, x.i, String(x.l ?? "").replace(/^\/produs\/|\/$/g, ""), ...(x.h ? [x.h] : [])]])) })); }
 // bazin mic pentru vitrina dinamica a primei pagini (/cauta.js): cele mai bune oferte cu poza din fiecare categorie, alese in browser
 // la fiecare vizita (aleator + dupa interesele vizitatorului, tinute doar in browserul lui). Nimic inventat: aceleasi oferte ca in catalog.
 { const peCat = {}, bazin = INDEX.o.filter((x) => x.i && x.p >= 40 && x.v > x.p && (peCat[x.c] = (peCat[x.c] ?? 0) + 1) <= VIT_PE_CAT).map(({ g, b, ...x }) => x);

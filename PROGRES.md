@@ -407,3 +407,9 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - Adaptor 2Performant: câmp nou `categorieFixa` – toate produsele magazinului într-o singură categorie (altfel „Apă de parfum” cădea la Casă și grădină din cauza regulii /apa/). Resigilat exclus în continuare. Test nou în `scripts/test.js`.
 - Feed creat de Claude în 2Performant (2026-12-13): „Pretino iFragrance” (329 produse, 12 câmpuri ca Otter/GSMnet), pus în `%LOCALAPPDATA%\Pretino\secrete.env` ca `PRETINO_TWOPERF_FEED_IFRAGRANCE`. Rămâne: main → Actualizează programul → actualizare iFragrance → PUBLICĂ LIVE.
 - Manukashop (manukashop.ro, miere de manuka): invitat și aprobat pe 2Performant 2026-12-13. Feed „Pretino Manukashop” (~30 produse) creat de Claude, pus în secrete.env ca `PRETINO_TWOPERF_FEED_MANUKASHOP`. `categorieFixa: supermarket`.
+
+## v1.91 (2026-12-13) – viteză + ușurință (ramura `viteza-usurinta`, ÎN LUCRU)
+Cerut de Laur: „fă-le pe toate și pune-le pe main” (cele 7 idei: viteză telefon, căutare tolerantă, prima pagină mai scurtă, încredere pe card, filtre mobil, animații discrete, motive să revină).
+- Făcut în cod: iconițe din sprite `/ic.svg` (`scripts/lib/iconite.js`, `<use>`), font woff2 (+woff rezervă), preconnect fără crossorigin, content-visibility pe rânduri/subsol/carduri 13+, blur scos pe telefon și pe inimă, căutarea în 2 fișiere (`cauta-index.json` mic + `cauta-detalii.json`), corectare greșeli de scriere + „Poate te interesează”, prima pagină: 3 rânduri lungi → „Explorează rapid”, 24 de oferte în HTML (restul „Arată mai multe”), rânduri cu 10 carduri, poza card → pagina produsului (View Transitions), mesaj „oferte salvate s-au ieftinit”.
+- Deja existente (nimic de făcut): panou filtre de jos pe telefon cu „Vezi N oferte”, „Cel mai mic preț din 30 de zile” + „Preț verificat” pe card, animații la derulare, schelet la poze.
+- De făcut: build, teste, capturi desktop+telefon, main.

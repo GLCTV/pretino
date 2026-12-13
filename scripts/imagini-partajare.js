@@ -15,6 +15,8 @@ const SITE = "https://pretino.ro";
 
 if (!existsSync("dist/cauta-index.json")) { console.log("Construiesc site-ul local (catalogul lipsește)..."); execSync("bun scripts/build.js", { stdio: "inherit" }); }
 const idx = JSON.parse(readFileSync("dist/cauta-index.json", "utf8"));
+// detaliile (link, poza, pagina) stau in fisierul separat cauta-detalii.json
+if (existsSync("dist/cauta-detalii.json")) { const d = JSON.parse(readFileSync("dist/cauta-detalii.json", "utf8")).d ?? {}; for (const o of idx.o) { const v = d[o.id]; if (v) { o.u = v[0]; o.i = v[1]; o.l = v[2] ? `/produs/${v[2]}/` : ""; if (v[3]) o.h = v[3]; } } }
 const exe = gasesteBrowser();
 if (!exe) { console.log("EROARE: nu am găsit Chrome sau Edge pe acest PC."); process.exit(1); }
 

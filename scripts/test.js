@@ -135,7 +135,8 @@ ok(existsSync("CLAUDE.md") && existsSync("README.md") && existsSync("PROGRES.md"
     ok(red.every((f) => /noindex/.test(readFileSync(f, "utf8")) && !sm.includes(`${f.slice(4).replace(/index\.html$/, "")}</loc>`)), `redirect: paginile ofertelor incheiate (${red.length}) sunt noindex si nu apar in sitemap`); }
   ok(pag.length === 0 || pag.every((f) => readFileSync(f, "utf8").includes(SCR)), "profitshare: scriptul de linkuri automate e pe toate paginile generate");
   const idx = existsSync("dist/cauta-index.json") ? JSON.parse(readFileSync("dist/cauta-index.json", "utf8")) : null;
-  ok(!idx || (idx.o.length > 0 && idx.o.every((o) => o.t && o.u && o.p > 0)), "cautare: indexul de oferte e valid");
+  const det = existsSync("dist/cauta-detalii.json") ? JSON.parse(readFileSync("dist/cauta-detalii.json", "utf8")).d : null;
+  ok(!idx || (idx.o.length > 0 && idx.o.every((o) => o.t && o.p > 0 && !o.u && det?.[o.id]?.[0])), "cautare: indexul mic (fara linkuri) si detaliile (link magazin pentru fiecare oferta) sunt valide");
   ok(pag.length === 0 || /class="actualizat"/.test(readFileSync("dist/index.html", "utf8")) || /demo/.test(readFileSync("dist/version.json", "utf8")), "site: data ultimei actualizari a preturilor e afisata");
   ok(!idx || idx.o.filter((o) => o.m === "evomag").every((o) => (1 - o.p / o.v) * 100 <= 45), "evoMAG: reducerile peste 45% nu sunt afisate (nu sunt considerate reale)");
   ok(pag.length === 0 || (pag.every((f) => /id="cautare"/.test(readFileSync(f, "utf8"))) && /noindex/.test(readFileSync("dist/cauta/index.html", "utf8")) && !/cauta\//.test(readFileSync("dist/sitemap.xml", "utf8"))), "cautare: casuta de cautare pe toate paginile; pagina /cauta/ noindex si fara sitemap");

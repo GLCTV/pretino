@@ -69,5 +69,16 @@ const I = {
   bifa: '<path d="M12 3 4.500 6v5.500c0 4.400 3.200 8.200 7.500 9.500 4.300-1.300 7.500-5.100 7.500-9.500V6L12 3Z"/><path d="m8.700 12.200 2.300 2.300 4.400-4.600"/>',
   x: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
-export const icoana = (nume, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${I[nume] ?? I.cos}</svg>`;
+// Sprite: toate iconitele intr-un singur fisier (/ic.svg), tinut in cache de browser; paginile folosesc <use> (mult mai putin HTML).
+// Umplerile (.f, rect, circle) au stil inline cu variabile CSS (--icf / --icr), ca sa poata fi reglate din stil.css si prin <use>.
+const umpleri = (p) => p
+  .replace(/<(\w+) class="f"/g, '<$1 style="fill:currentColor;fill-opacity:var(--icf,.26);stroke:none"')
+  .replace(/<(rect|circle)(?![^>]*style=)/g, '<$1 style="fill:currentColor;fill-opacity:var(--icr,.14)"');
+export const SPRITE = `<svg xmlns="http://www.w3.org/2000/svg">${Object.entries(I).map(([k, p]) => `<symbol id="${k}" viewBox="0 0 24 24">${umpleri(p)}</symbol>`).join("")}</svg>`;
+let verSprite = "";
+export const seteazaVersiuneSprite = (v) => { verSprite = v; };
+const atr = 'viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+export const icoana = (nume, cls = "ic") => `<svg class="${cls}" ${atr}><use href="/ic.svg?v=${verSprite}#${I[nume] ? nume : "cos"}"/></svg>`;
+// varianta cu desenul in pagina (pentru ilustratii care incadreaza iconita in alt SVG)
+export const icoanaInline = (nume, cls = "ic") => `<svg class="${cls}" ${atr}>${I[nume] ?? I.cos}</svg>`;
 export const ICOANE = I;

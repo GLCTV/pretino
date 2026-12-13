@@ -1,5 +1,5 @@
 /* Pretino.ro – stiluri. Valorile de culoare/dimensiune sunt centralizate in :root (tema inchisa = implicita, ca in design). */
-@font-face{font-family:"Montserrat";src:url(/fonts/montserrat-var-latin.woff) format("woff");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"Montserrat";src:url(/fonts/montserrat-var-latin.woff2) format("woff2"),url(/fonts/montserrat-var-latin.woff) format("woff");font-weight:400 800;font-style:normal;font-display:swap}
 :root{
   --font:"Montserrat",system-ui,"Segoe UI",Arial,sans-serif;
   --bg:#0a1916;--hdr:#0b1b18;--panel:#112320;--card:#102421;--field:#182b27;
@@ -1096,3 +1096,51 @@ footer .f-col a{min-height:30px;color:var(--fg2);text-decoration:none}footer .f-
 .mini-mag{font-size:12px;color:var(--fg2);padding:0 2px}
 .raft-tot{min-height:0}
 @media(prefers-reduced-motion:reduce){.mini,.mini-poza img{transition:none}.mini:hover{transform:none}}
+/* ===== v1.91 viteză: iconițe din sprite, randare doar la nevoie, efecte ieftine pe telefon ===== */
+.cats a[aria-current=page] .ic{--icf:.3;--icr:.3}
+.cat-ic .ic{--icf:.22;--icr:.22}
+.ic use{pointer-events:none}
+.fav{backdrop-filter:none;-webkit-backdrop-filter:none}
+body::after{backdrop-filter:none;-webkit-backdrop-filter:none}
+.mega-deschis body::after{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.rand,.raft,.prod-sec,.descopera,.text-oferte{content-visibility:auto;contain-intrinsic-size:auto 420px}
+footer{content-visibility:auto;contain-intrinsic-size:auto 520px}
+.grid>.card:nth-child(n+13){content-visibility:auto;contain-intrinsic-size:auto 470px}
+@media (hover:none),(max-width:860px){
+  .antet{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--hdr)}
+  .car-b,.bara-cumpara,.cup-modal,.panou-fundal{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .poza img{filter:none}
+}
+/* prima pagină mai scurtă: scurtături în loc de rânduri lungi */
+.scurtaturi{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:26px 0 8px}
+.scurt-et{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-right:4px}
+.scurtaturi a{display:inline-flex;align-items:center;gap:9px;height:44px;padding:0 16px 0 13px;border-radius:var(--r-pill);border:1.5px solid var(--bd-chip);background:var(--panel);color:var(--fg);font:700 13.6px var(--font);text-decoration:none;transition:border-color .2s,transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s}
+.scurtaturi a .ic{width:20px;height:20px;color:var(--c)}
+.scurtaturi a b{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--fg)}
+@media(hover:hover){.scurtaturi a:hover{border-color:var(--c);transform:translateY(-2px);box-shadow:0 8px 20px -10px color-mix(in srgb,var(--c) 60%,transparent)}}
+@media(max-width:640px){.scurtaturi{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--pad)*-1);padding:2px var(--pad) 4px}.scurtaturi::-webkit-scrollbar{display:none}.scurtaturi a{flex:none}.scurt-et{display:none}}
+/* căutare: corectare automată, sugestii când nu e nimic */
+.sug-cor{padding:9px 14px 5px;font-size:12.5px;color:var(--mut)}
+.sug-cor b{color:var(--fg)}
+.sug-gol span{display:block;margin-top:6px;font-size:13px}
+.sug-gol a{color:var(--c);font-weight:700;text-decoration:none}
+.sug-asteapta .sug-img{background:linear-gradient(90deg,var(--bd) 25%,color-mix(in srgb,var(--bd) 40%,transparent) 50%,var(--bd) 75%);background-size:200% 100%;animation:schelet 1.2s linear infinite}
+.gol-grid{margin-top:12px;text-align:left}
+@media(prefers-reduced-motion:reduce){.sug-asteapta .sug-img{animation:none}}
+/* poza produsului vine lin din card */
+.prod-poza img{view-transition-name:poza-produs}
+::view-transition-group(poza-produs){animation-duration:.38s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+::view-transition-old(poza-produs),::view-transition-new(poza-produs){height:100%;object-fit:contain}
+@media(prefers-reduced-motion:reduce){::view-transition-group(poza-produs){animation-duration:0s}}
+/* favorite: mesaj când o ofertă salvată s-a ieftinit */
+.toast-fav{position:fixed;z-index:200;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);padding:10px 10px 10px 12px;border-radius:16px;background:var(--panel);border:1px solid var(--bd2);color:var(--fg);box-shadow:0 18px 40px -12px rgba(0,0,0,.45);animation:toast-in .4s cubic-bezier(.22,1,.36,1) both}
+.toast-fav.iese{animation:toast-out .28s ease-in both}
+.tf-ic{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,#22c55e 18%,transparent);color:#22c55e}
+.tf-ic .ic{width:18px;height:18px}
+.toast-fav b{display:block;font-size:13.5px}.toast-fav small{color:var(--mut);font-size:12px}
+.toast-fav a{padding:8px 14px;border-radius:10px;background:var(--grad);color:var(--acc-fg);font-weight:800;font-size:13px;text-decoration:none}
+.toast-fav button{border:0;background:none;color:var(--mut);font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,16px)}}
+@keyframes toast-out{to{opacity:0;transform:translate(-50%,12px)}}
+@media(prefers-reduced-motion:reduce){.toast-fav,.toast-fav.iese{animation:none}}
+body:has(.bara-cumpara) .toast-fav{bottom:calc(92px + env(safe-area-inset-bottom))}

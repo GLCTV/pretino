@@ -100,6 +100,8 @@ ok(i.x.length === 2 && i.x[1].p === 8, "istoric: preț schimbat adaugă intrare"
       const rf = tp.dinRand({ product_title: "Dior Sauvage Apa de Parfum 100ml", category: "Parfumuri barbati", availability: "in_stock", sale_price: "450", old_price: "600", product_url: "https://www.ifragrance.com/dior-sauvage" }, mg, "647099a0b");
       ok(rf.oferta?.magazin === "ifragrance" && rf.oferta.categorie === "moda" && rf.oferta.afiliat && /unique=792af72f7/.test(rf.oferta.url) && /redirect_to=https%3A%2F%2Fwww\.ifragrance\.com/.test(rf.oferta.url), "ifragrance: oferta in Moda (\"apa de parfum\" nu ajunge la casa/gradina), link quicklink cu campania iFragrance");
       ok(mg.find((x) => x.id === "ifragrance")?.feedPropriu === true, "ifragrance: feed propriu (PRETINO_TWOPERF_FEED_IFRAGRANCE)");
+      const rm = tp.dinRand({ product_title: "Miere de Manuka MGO 263+ 250g", category: "Miere", availability: "in_stock", sale_price: "150", old_price: "200", product_url: "https://manukashop.ro/products/x", marketer_link: "https://event.2performant.com/events/click?x=1" }, mg);
+      ok(rm.oferta?.magazin === "manukashop" && rm.oferta.categorie === "supermarket" && rm.oferta.afiliat, "manukashop: oferta in Supermarket cu link afiliat din feed");
     }
   }
 }

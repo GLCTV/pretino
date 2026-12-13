@@ -178,5 +178,19 @@
     "nota": "2Performant, invitat si aprobat 2026-12-13 (quicklink primit). Parfumuri: toate produsele in categoria Moda.",
     "categorieFixa": "moda",
     "feedPropriu": true
+  },
+  {
+    "id": "manukashop",
+    "nume": "Manukashop",
+    "domeniu": "manukashop.ro",
+    "activ": true,
+    "sursa": "2performant",
+    "afiliere": {
+      "retea": "2performant"
+    },
+    "reducereMaxProcent": 70,
+    "nota": "2Performant, invitat si aprobat 2026-12-13 (feed Pretino Manukashop, ~30 produse, miere de manuka). Toate produsele in Supermarket.",
+    "categorieFixa": "supermarket",
+    "feedPropriu": true
   }
 ]

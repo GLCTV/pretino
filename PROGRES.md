@@ -402,7 +402,8 @@ Open Graph + Twitter Card cu imagine proprie `public/og.png` (sursa: `docs/og-su
 - Pagina de produs nu mai afișează data actualizării prețurilor (rămâne pe paginile de listă); nota „Prețul se poate schimba…” rămâne.
 - Verificat: `bun scripts/test.js` (teste noi pentru amprentă, migrare v2, păstrarea la prima lipsă), captură pagina de produs.
 
-## v1.90 (2026-12-13) – iFragrance (2Performant)
+## v1.90 (2026-12-13) – iFragrance + Manukashop (2Performant)
 - Laur a fost invitat de iFragrance pe 2Performant și a primit quicklink (unique campanie `792af72f7`). Adăugat în `data/magazine.json` (activ, feed propriu, reducere max 70%, `categorieFixa: moda`).
 - Adaptor 2Performant: câmp nou `categorieFixa` – toate produsele magazinului într-o singură categorie (altfel „Apă de parfum” cădea la Casă și grădină din cauza regulii /apa/). Resigilat exclus în continuare. Test nou în `scripts/test.js`.
 - Feed creat de Claude în 2Performant (2026-12-13): „Pretino iFragrance” (329 produse, 12 câmpuri ca Otter/GSMnet), pus în `%LOCALAPPDATA%\Pretino\secrete.env` ca `PRETINO_TWOPERF_FEED_IFRAGRANCE`. Rămâne: main → Actualizează programul → actualizare iFragrance → PUBLICĂ LIVE.
+- Manukashop (manukashop.ro, miere de manuka): invitat și aprobat pe 2Performant 2026-12-13. Feed „Pretino Manukashop” (~30 produse) creat de Claude, pus în secrete.env ca `PRETINO_TWOPERF_FEED_MANUKASHOP`. `categorieFixa: supermarket`.

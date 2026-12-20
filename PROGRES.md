@@ -421,3 +421,9 @@ Cerut de Laur: „fă-le pe toate și pune-le pe main” (viteză pe telefon, c�
 ## 2026-12-14 – v1.93: fără pagini orfane pe paginile-hub
 - Cauză: în `raft()` (paginile /oferte/, /magazine/, /branduri/, /top-oferte/, /cadouri/) un rând dispărea cu tot cu link când toate produsele lui apăruseră deja mai sus pe pagină → pagina listei rămânea orfană (ex. /oferte/laptopuri-reducere-30/, testul „nicio pagină orfană” pica la PUBLICĂ LIVE).
 - Reparație: rândul refolosește produsele deja arătate; fără poze → link text. Verificat: toate cele 77 de pagini /oferte/… sunt legate din hub; `bun scripts/test.js` trece complet.
+
+## 2026-12-20 – v1.94: Labelshop (2Performant)
+- labelshop.ro l-a invitat pe Laur pe 2Performant (Active / Approved). Adăugat în `data/magazine.json`: activ, feed propriu, reducere max 70%, `categorieImplicita: electronice` (etichete, imprimante de etichete, cititoare coduri de bare → reguli existente la Electronice; ambalare/altele → implicit Electronice).
+- Feed creat de Claude în 2Performant (Chrome-ul lui Laur): „Pretino Labelshop” (889 produse, 12 câmpuri ca Manukashop), pus în `%LOCALAPPDATA%\Pretino\secrete.env` ca `PRETINO_TWOPERF_FEED_LABELSHOP`.
+- Teste noi în `scripts/test.js`; `bun scripts/test.js` trece complet.
+- Rămâne la Laur: Actualizează programul → actualizare Labelshop (buton propriu) → PUBLICĂ LIVE. Neverificat pe date reale (feed-ul nu e accesibil din cloud): după actualizare, vezi `rapoarte/categorii-2performant.txt`.

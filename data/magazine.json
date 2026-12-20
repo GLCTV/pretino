@@ -192,5 +192,19 @@
     "nota": "2Performant, invitat si aprobat 2026-12-13 (feed Pretino Manukashop, ~30 produse, miere de manuka). Toate produsele in Supermarket.",
     "categorieFixa": "supermarket",
     "feedPropriu": true
+  },
+  {
+    "id": "labelshop",
+    "nume": "Labelshop",
+    "domeniu": "labelshop.ro",
+    "activ": true,
+    "sursa": "2performant",
+    "afiliere": {
+      "retea": "2performant"
+    },
+    "reducereMaxProcent": 70,
+    "nota": "2Performant, invitat si aprobat 2026-12-20 (feed Pretino Labelshop, ~890 produse: etichete, imprimante de etichete, cititoare coduri de bare, ambalare). Categorie implicita Electronice.",
+    "categorieImplicita": "electronice",
+    "feedPropriu": true
   }
 ]

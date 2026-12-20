@@ -102,6 +102,9 @@ ok(i.x.length === 2 && i.x[1].p === 8, "istoric: preț schimbat adaugă intrare"
       ok(mg.find((x) => x.id === "ifragrance")?.feedPropriu === true, "ifragrance: feed propriu (PRETINO_TWOPERF_FEED_IFRAGRANCE)");
       const rm = tp.dinRand({ product_title: "Miere de Manuka MGO 263+ 250g", category: "Miere", availability: "in_stock", sale_price: "150", old_price: "200", product_url: "https://manukashop.ro/products/x", marketer_link: "https://event.2performant.com/events/click?x=1" }, mg);
       ok(rm.oferta?.magazin === "manukashop" && rm.oferta.categorie === "supermarket" && rm.oferta.afiliat, "manukashop: oferta in Supermarket cu link afiliat din feed");
+      const rl = tp.dinRand({ product_title: "Imprimanta etichete Zebra ZD421", category: "Imprimante de etichete", availability: "in_stock", sale_price: "1500", old_price: "1900", product_url: "https://www.labelshop.ro/x", marketer_link: "https://event.2performant.com/events/click?l=1" }, mg);
+      ok(rl.oferta?.magazin === "labelshop" && rl.oferta.categorie === "electronice" && rl.oferta.afiliat, "labelshop: imprimanta de etichete in Electronice cu link afiliat din feed");
+      ok(tp.dinRand({ product_title: "Folie stretch 23 microni", category: "Ambalare", availability: "in_stock", sale_price: "30", old_price: "40", product_url: "https://www.labelshop.ro/y", marketer_link: "https://event.2performant.com/events/click?l=2" }, mg).oferta?.categorie === "electronice", "labelshop: categorie implicita electronice cand textul din feed nu se potriveste");
     }
   }
 }

@@ -134,6 +134,8 @@ ok(existsSync("CLAUDE.md") && existsSync("README.md") && existsSync("PROGRES.md"
   // paginile de redirect (oferte incheiate -> categoria lor, /oferte-incheiate/ -> acasa) nu au continut: nu intra in verificarile de pagina
   const esteRedirect = (f) => /<meta http-equiv="refresh"/.test(readFileSync(f, "utf8"));
   const pag = toatePag.filter((f) => !esteRedirect(f));
+  { const { MAX_FISIERE } = await import("../src/config.js"), n = existsSync("dist") ? readdirSync("dist", { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length : 0;
+    ok(n <= MAX_FISIERE, `publicare: numarul de fisiere (${n}) e sub pragul ${MAX_FISIERE} (limita Cloudflare Pages: 20.000)`); }
   { const sm = existsSync("dist/sitemap.xml") ? readFileSync("dist/sitemap.xml", "utf8") : "", red = toatePag.filter(esteRedirect);
     ok(red.every((f) => /noindex/.test(readFileSync(f, "utf8")) && !sm.includes(`${f.slice(4).replace(/index\.html$/, "")}</loc>`)), `redirect: paginile ofertelor incheiate (${red.length}) sunt noindex si nu apar in sitemap`); }
   ok(pag.length === 0 || pag.every((f) => readFileSync(f, "utf8").includes(SCR)), "profitshare: scriptul de linkuri automate e pe toate paginile generate");

@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync, readFileSync, cpSync, rmSync, existsSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { SITE_URL, SITE_NAME, SITE_TAGLINE, OPERATOR } from "../src/config.js";
+import { SITE_URL, SITE_NAME, SITE_TAGLINE, OPERATOR, MAX_FISIERE, REZERVA_FISIERE } from "../src/config.js";
 import { PAGINI_LEGALE } from "./lib/legal.js";
 import { esc, reducere } from "./lib/html.js";
 import { clasifica, subcategoriiDe, tipuriDe } from "./lib/clasificare.js";
@@ -577,7 +577,7 @@ ${sim.length ? `<section class="prod-sec"><h2>Oferte similare</h2>${gridCards(si
     const cale = caleNoua(o); listaInactive.push({ o, cale });
     const subO = o.sub ? subcategoriiDe(o.categorie).find((x) => x.id === o.sub) : null, caleCat = cat[o.categorie] ? `/categorie/${o.categorie}/` : "/";
     const tinta = subO && subPagini.includes(`${caleCat}${subO.id}/`) ? `${caleCat}${subO.id}/` : caleCat;
-    pagini.push({ cale, index: false, sitemap: false, html: redirect(tinta) });
+    pagini.push({ cale, index: false, sitemap: false, html: redirect(tinta), incheiat: o.ascuns ? "9999" : (o.incheiat ?? "") });
   }
 }
 
@@ -717,6 +717,12 @@ pagini.push(...utilitar({ mod: "favorite", cale: "/favorite/", titlu: `Favorite 
 for (const p of PAGINI_LEGALE) pagini.push({ cale: p.cale, index: true, html: pagina({ titlu: `${p.titlu} | ${BRAND}`, descriere: p.descriere, cale: p.cale, corp: p.corp(), simplu: true }) });
 { const g = paginaGhid({ magazine, maxRed: Object.fromEntries(Object.entries(maxRed).filter(([id]) => sortate.some((o) => o.magazin === id) && !mag[id]?.faraBrandInSeo)), pcgMax: PCG_MAX, pcgZile: PCG_ZILE, zileVechi: ZILE_DATE_VECHI, cupoane: magazine.filter((m) => m.cupon && sortate.some((o) => o.magazin === m.id)).map((m) => ({ magazin: m.nume, ...m.cupon })) });
   pagini.push({ cale: g.cale, index: true, html: pagina({ titlu: `${g.titlu} | ${BRAND}`, descriere: g.descriere, cale: g.cale, corp: g.corp(), simplu: true }) }); }
+
+// Cloudflare Pages (planul gratuit) accepta maximum 20.000 de fisiere. Redirecturile ofertelor incheiate ocupa doar locul ramas:
+// raman cele mai recente, iar adresele mai vechi raspund cu pagina 404 (cautare + categorii). Paginile cu continut nu se taie niciodata.
+{ const red = pagini.filter((p) => p.incheiat !== undefined).sort((a, b) => b.incheiat.localeCompare(a.incheiat));
+  const loc = Math.max(0, MAX_FISIERE - REZERVA_FISIERE - (pagini.length - red.length)), scoase = new Set(red.slice(loc));
+  if (scoase.size) { pagini.splice(0, pagini.length, ...pagini.filter((p) => !scoase.has(p))); console.log(`Limita de fisiere: ${scoase.size} redirecturi vechi (oferte incheiate) nu mai au pagina; raman ${red.length - scoase.size}.`); } }
 
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist", { recursive: true });

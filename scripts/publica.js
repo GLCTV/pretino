@@ -3,7 +3,7 @@
 import { execSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { CF_PAGES_PROJECT, SITE_URL } from "../src/config.js";
+import { CF_PAGES_PROJECT, LIMITA_CLOUDFLARE, SITE_URL } from "../src/config.js";
 import { incarcaSecrete, caleSecrete } from "./lib/secrete.js";
 
 const sh = (c) => execSync(c, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -38,6 +38,9 @@ rulez("bun", ["scripts/build.js"]);
 if (JSON.parse(readFileSync("dist/version.json", "utf8")).demo) stop("build demo – nu se publică.");
 // paginile legale trebuie completate (nume operator, email) in src/config.js inainte de publicare
 { const necompletat = ["despre", "contact", "confidentialitate", "cookies", "termeni"].filter((p) => readFileSync(`dist/${p}/index.html`, "utf8").includes("[COMPLETEAZĂ")); if (necompletat.length) stop(`paginile legale au câmpuri necompletate (${necompletat.join(", ")}). Completează OPERATOR în src/config.js (nume, email).`); }
+{ const n = readdirSync("dist", { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length;
+  console.log(`Fisiere de publicat: ${n} (limita Cloudflare: ${LIMITA_CLOUDFLARE})`);
+  if (n > LIMITA_CLOUDFLARE) stop(`site-ul are ${n} fișiere, peste limita Cloudflare de ${LIMITA_CLOUDFLARE}.`); }
 rulez("bunx", ["wrangler@latest", "pages", "deploy", "dist", `--project-name=${CF_PAGES_PROJECT}`, "--branch=main", "--commit-dirty=true"]);
 
 // Panoul de control (panou.pretino.ro) se actualizeaza automat aici DOAR cand codul lui s-a schimbat de la ultima instalare

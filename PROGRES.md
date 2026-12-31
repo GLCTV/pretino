@@ -427,3 +427,7 @@ Cerut de Laur: „fă-le pe toate și pune-le pe main” (viteză pe telefon, c�
 - Feed creat de Claude în 2Performant (Chrome-ul lui Laur): „Pretino Labelshop” (889 produse, 12 câmpuri ca Manukashop), pus în `%LOCALAPPDATA%\Pretino\secrete.env` ca `PRETINO_TWOPERF_FEED_LABELSHOP`.
 - Teste noi în `scripts/test.js`; `bun scripts/test.js` trece complet.
 - Rămâne la Laur: Actualizează programul → actualizare Labelshop (buton propriu) → PUBLICĂ LIVE. Neverificat pe date reale (feed-ul nu e accesibil din cloud): după actualizare, vezi `rapoarte/categorii-2performant.txt`.
+
+## 2026-12-31 – v1.95: limita de 20.000 de fișiere Cloudflare Pages
+- PUBLICĂ LIVE a picat: 20.130 pagini, din care 10.229 redirecturi pentru oferte încheiate/ascunse.
+- `scripts/build.js`: redirecturile primesc doar locul rămas până la `MAX_FISIERE` (19.000, `src/config.js`); se păstrează cele mai recente, cele vechi răspund cu 404. Paginile cu conținut nu se taie. `publica.js` numără fișierele înainte de wrangler; test nou în `scripts/test.js`.
